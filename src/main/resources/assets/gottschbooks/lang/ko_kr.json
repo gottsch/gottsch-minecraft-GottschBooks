@@ -37,6 +37,6 @@
   "gottschbooks.unlock.toast.entries": "새 항목 %s개",
   "gottschbooks.unlock.toast.open": "%s 키를 눌러 읽기",
   "key.gottschbooks.lookup": "설명서에서 아이템 찾기",
-  "key.categories.gottschbooks": "Gottsch Books",
+  "key.category.gottschbooks.main": "Gottsch Books",
   "item.gottschbooks.book": "책"
 }

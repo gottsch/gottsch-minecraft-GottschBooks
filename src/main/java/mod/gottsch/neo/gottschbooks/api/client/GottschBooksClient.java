@@ -26,7 +26,7 @@ import mod.gottsch.neo.gottschbooks.client.Manual;
 import mod.gottsch.neo.gottschbooks.core.text.LoreText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -44,7 +44,7 @@ public final class GottschBooksClient {
     private GottschBooksClient() {}
 
     /** Opens {@code book}; a manual opens where it was left (else its contents), with its {@code icon:} on the title. */
-    public static boolean open(ResourceLocation book) {
+    public static boolean open(Identifier book) {
         return open(book, Optional.empty(), Optional.empty(), Optional.empty());
     }
 
@@ -54,7 +54,7 @@ public final class GottschBooksClient {
      * @param icon drawn on the title page; usually the stack the player is holding
      * @return false, after telling the player, when the book has no text loaded
      */
-    public static boolean open(ResourceLocation book, ItemStack icon) {
+    public static boolean open(Identifier book, ItemStack icon) {
         return open(book, Optional.of(icon), Optional.empty(), Optional.empty());
     }
 
@@ -63,7 +63,7 @@ public final class GottschBooksClient {
      * entry that doesn't exist, or is still locked, opens the contents instead. A lore book opens at the chapter
      * {@code entry} names ({@code "02-the-storm"}, or {@code "02-the-storm#wreck"}), else where it was left.
      */
-    public static boolean open(ResourceLocation book, String entry) {
+    public static boolean open(Identifier book, String entry) {
         return open(book, Optional.empty(), Optional.of(entry), Optional.empty());
     }
 
@@ -72,11 +72,11 @@ public final class GottschBooksClient {
      * components it has, else a spotlight of the item, else a recipe that makes it), else the entry's first page.
      * Closing the book goes back to the screen that was open, such as the inventory the item was in.
      */
-    public static boolean open(ResourceLocation book, String entry, ItemStack item) {
+    public static boolean open(Identifier book, String entry, ItemStack item) {
         return open(book, Optional.empty(), Optional.of(entry), Optional.of(item));
     }
 
-    private static boolean open(ResourceLocation book, Optional<ItemStack> icon, Optional<String> entry, Optional<ItemStack> item) {
+    private static boolean open(Identifier book, Optional<ItemStack> icon, Optional<String> entry, Optional<ItemStack> item) {
         Minecraft minecraft = Minecraft.getInstance();
         String locale = minecraft.getLanguageManager().getSelected();
         Optional<LoadedBook> loaded = BookLoader.get(book);
@@ -94,7 +94,7 @@ public final class GottschBooksClient {
             GottschBooks.LOGGER.warn("no text for book {} (looked for assets/{}/books/{}/<locale>/{}.md and chapters, NN-name.md)",
                     book, book.getNamespace(), book.getPath(), LoadedBook.LORE_ENTRY);
             if (minecraft.player != null) {
-                minecraft.player.displayClientMessage(Component.translatable("gottschbooks.book.missing", book.toString()), true);
+                minecraft.player.sendOverlayMessage(Component.translatable("gottschbooks.book.missing", book.toString()));
             }
             return false;
         }

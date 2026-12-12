@@ -17,6 +17,7 @@
  */
 package mod.gottsch.neo.gottschbooks.core;
 
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -26,6 +27,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -39,6 +41,12 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author Mark Gottschling on 10/28/2026
  */
 class ItemMatchTest {
+
+    /** an item has no components until a world loads, and no stack can be made without them */
+    @BeforeAll
+    static void bindComponents() {
+        Items.FILLED_MAP.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY);
+    }
 
     private static CompoundTag dungeonMap(String id, String... rooms) {
         CompoundTag map = new CompoundTag();

@@ -24,12 +24,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -77,10 +77,10 @@ public final class ClientCommands {
         dispatcher.register(Commands.literal(GottschBooks.MOD_ID)
                 .then(Commands.literal("check")
                         .executes(c -> check(c.getSource(), BookLoader.all().values()))
-                        .then(Commands.argument("book", ResourceLocationArgument.id())
+                        .then(Commands.argument("book", IdentifierArgument.id())
                                 .suggests((c, builder) -> SharedSuggestionProvider.suggestResource(BookLoader.all().keySet(), builder))
                                 .executes(c -> {
-                                    ResourceLocation id = ResourceLocationArgument.getId(c, "book");
+                                    Identifier id = IdentifierArgument.getId(c, "book");
                                     Optional<LoadedBook> book = BookLoader.get(id);
                                     if (book.isEmpty()) {
                                         c.getSource().sendFailure(Component.translatable("gottschbooks.command.check.missing", id.toString()));
@@ -145,10 +145,10 @@ public final class ClientCommands {
         } else {
             MutableComponent line = Component.empty().append(summary);
             if (saved) {
-                line.append(" ").append(link("gottschbooks.command.check.open", ClickEvent.Action.OPEN_FILE,
-                        file.toAbsolutePath().toString(), Component.literal(file.toAbsolutePath().toString())));
+                line.append(" ").append(link("gottschbooks.command.check.open", new ClickEvent.OpenFile(file.toAbsolutePath()),
+                        Component.literal(file.toAbsolutePath().toString())));
             }
-            line.append(" ").append(link("gottschbooks.command.check.copy", ClickEvent.Action.COPY_TO_CLIPBOARD, report,
+            line.append(" ").append(link("gottschbooks.command.check.copy", new ClickEvent.CopyToClipboard(report),
                     Component.translatable("gottschbooks.command.check.copy.hover")));
             source.sendSuccess(() -> line, false);
         }
@@ -158,11 +158,11 @@ public final class ClientCommands {
         return problems.size();
     }
 
-    /** "[label]" in green, doing {@code action} with {@code value} when clicked */
-    private static Component link(String label, ClickEvent.Action action, String value, Component hover) {
+    /** "[label]" in green, doing {@code click} when clicked */
+    private static Component link(String label, ClickEvent click, Component hover) {
         return Component.translatable(label).withStyle(style -> style.withColor(ChatFormatting.GREEN)
-                .withClickEvent(new ClickEvent(action, value))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover)));
+                .withClickEvent(click)
+                .withHoverEvent(new HoverEvent.ShowText(hover)));
     }
 
     /** every problem, grouped under its file, after a heading naming the books checked */
@@ -197,8 +197,8 @@ public final class ClientCommands {
     /** the file (click to copy its path) and what is wrong */
     private static Component line(BookCheck.Problem problem) {
         Component file = Component.literal(problem.file()).withStyle(style -> style.withColor(ChatFormatting.GRAY)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, problem.file()))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("chat.copy.click"))));
+                .withClickEvent(new ClickEvent.CopyToClipboard(problem.file()))
+                .withHoverEvent(new HoverEvent.ShowText(Component.translatable("chat.copy.click"))));
         return Component.empty().append(file).append(Component.literal(": " + problem.message()));
     }
 }

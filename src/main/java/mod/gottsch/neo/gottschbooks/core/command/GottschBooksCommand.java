@@ -30,9 +30,9 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -68,24 +68,24 @@ public final class GottschBooksCommand {
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(GottschBooks.MOD_ID)
                 .then(Commands.literal("open")
-                        .requires(source -> source.hasPermission(2))
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.argument("players", EntityArgument.players())
-                                .then(Commands.argument("book", ResourceLocationArgument.id())
+                                .then(Commands.argument("book", IdentifierArgument.id())
                                         .executes(c -> open(c.getSource(), EntityArgument.getPlayers(c, "players"),
-                                                ResourceLocationArgument.getId(c, "book"), ""))
+                                                IdentifierArgument.getId(c, "book"), ""))
                                         .then(Commands.argument("entry", StringArgumentType.greedyString())
                                                 .executes(c -> open(c.getSource(), EntityArgument.getPlayers(c, "players"),
-                                                        ResourceLocationArgument.getId(c, "book"),
+                                                        IdentifierArgument.getId(c, "book"),
                                                         StringArgumentType.getString(c, "entry")))))))
                 .then(Commands.literal("get")
                         .requires(CommandSourceStack::isPlayer)
-                        .then(Commands.argument("book", ResourceLocationArgument.id())
+                        .then(Commands.argument("book", IdentifierArgument.id())
                                 .suggests((c, builder) -> SharedSuggestionProvider.suggestResource(free(c.getSource()), builder))
-                                .executes(c -> get(c.getSource().getPlayerOrException(), ResourceLocationArgument.getId(c, "book"))))));
+                                .executes(c -> get(c.getSource().getPlayerOrException(), IdentifierArgument.getId(c, "book"))))));
     }
 
     /** gives the player a free book (one given or announced on first join), unless they already carry it */
-    private static int get(ServerPlayer player, ResourceLocation id) {
+    private static int get(ServerPlayer player, Identifier id) {
         Optional<BookDef> def = Books.getDef(id, player.registryAccess()).filter(BookDef::free);
         if (def.isEmpty()) {
             player.sendSystemMessage(Component.translatable("gottschbooks.command.get.unavailable", id.toString())
@@ -103,12 +103,12 @@ public final class GottschBooksCommand {
     }
 
     /** the books any player may get */
-    private static Stream<ResourceLocation> free(CommandSourceStack source) {
-        return source.registryAccess().registry(GottschBooksRegistries.BOOK).stream()
-                .flatMap(books -> books.holders().filter(book -> book.value().free()).map(book -> book.key().location()));
+    private static Stream<Identifier> free(CommandSourceStack source) {
+        return source.registryAccess().lookup(GottschBooksRegistries.BOOK).stream()
+                .flatMap(books -> books.listElements().filter(book -> book.value().free()).map(book -> book.key().identifier()));
     }
 
-    private static int open(CommandSourceStack source, Collection<ServerPlayer> players, ResourceLocation book, String entry) {
+    private static int open(CommandSourceStack source, Collection<ServerPlayer> players, Identifier book, String entry) {
         OpenBookPayload payload = new OpenBookPayload(book, entry.strip());
         players.forEach(player -> PacketDistributor.sendToPlayer(player, payload));
         source.sendSuccess(() -> Component.translatable("gottschbooks.command.open", book.toString(), players.size()), true);

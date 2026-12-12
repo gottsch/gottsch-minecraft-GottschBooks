@@ -20,8 +20,8 @@ Attach (or paste) AI-INSTRUCTIONS.md, then your material:
   - a list of your item and recipe ids: your assets/<modid>/lang/en_us.json and your recipe folder will do
 
 Then say what you want, for example:
-  "Write a manual for my mod Widgetry, for NeoForge 1.21.1, using Gottsch Books 1.2.0."
-  (or Forge 1.20.1: say which, since the two write item data differently)
+  "Write a manual for my mod Widgetry, for NeoForge 26.1.2, using Gottsch Books 1.3.0."
+  (or NeoForge 1.21.1, or Forge 1.20.1: say which, since each writes item data differently)
 
 The AI asks for anything else it needs.
 

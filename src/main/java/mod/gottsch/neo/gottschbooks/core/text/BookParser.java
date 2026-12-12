@@ -18,7 +18,7 @@
 package mod.gottsch.neo.gottschbooks.core.text;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -134,7 +134,7 @@ public final class BookParser {
             Matcher picture = ILLUSTRATION.matcher(line);
             if (picture.matches()) {
                 para.end();
-                ItemReference item = new ItemReference(picture.group(2), ResourceLocation.parse(picture.group(3)),
+                ItemReference item = new ItemReference(picture.group(2), Identifier.parse(picture.group(3)),
                         picture.group(4) == null ? "" : picture.group(4));
                 blocks.add(new Block.Illustration(item, picture.group(1).strip()));
                 continue;
@@ -230,7 +230,7 @@ public final class BookParser {
         Matcher icon = TABLE_ICON.matcher(text);
         int at = 0;
         while (icon.region(at, text.length()).lookingAt()) {
-            icons.add(new ItemReference(icon.group(1), ResourceLocation.parse(icon.group(2)),
+            icons.add(new ItemReference(icon.group(1), Identifier.parse(icon.group(2)),
                     icon.group(3) == null ? "" : icon.group(3)));
             at = icon.end();
         }

@@ -1,5 +1,3 @@
-modLoader="javafml"
-loaderVersion="${loader_version_range}"
 license="${mod_license}"
 issueTrackerURL="https://github.com/gottsch/gottsch-minecraft-GottschBooks/issues"
 
@@ -7,8 +5,7 @@ issueTrackerURL="https://github.com/gottsch/gottsch-minecraft-GottschBooks/issue
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
-updateJSONURL="https://raw.githubusercontent.com/gottsch/gottsch-minecraft-GottschBooks/1.21.1-main/update.json"
-logoFile=""
+updateJSONURL="https://raw.githubusercontent.com/gottsch/gottsch-minecraft-GottschBooks/26.1.2-main/update.json"
 credits=""
 authors="${mod_authors}"
 description='''${mod_description}'''

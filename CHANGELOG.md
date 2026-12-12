@@ -1,11 +1,31 @@
-# Changelog for Gottsch Books for NeoForge 1.21.1
+# Changelog for Gottsch Books for NeoForge 26.1.2
 
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.3.0] - 2026-10-30
+## [1.3.0] (Minecraft 26.1.2) - Unreleased
+
+Port of 1.3.0 from NeoForge 1.21.1 to NeoForge 26.1.2 (Java 25). Books, their files and every feature are the same.
+
+### Changed
+- Maven coordinate is `gottsch:gottschbooks-neoforge-26.1.2:1.3.0`. The mod accepts Minecraft 26.1.2 only.
+- The API takes `Identifier` where it took `ResourceLocation`, following Minecraft's rename.
+- Minecraft no longer sends recipes to clients, so the mod asks NeoForge to, for recipe blocks and the item lookup. A
+  mod's recipe needs a recipe display (`Recipe.display()`) to be drawn.
+
+### For book authors
+- Minecraft changed how some item components are written: `stored_enchantments={"minecraft:mending":1}` (no `levels`)
+  and `dyed_color=11546150` (no `rgb`). `/gottschbooks check` lists any that no longer parse.
+- A mod's own book item needs an item definition, `assets/<ns>/items/<item>.json`.
+
+### Known issues
+- A world last played on 1.21.1 forgets which books each player was given, was told about and has read: books given on
+  first join are given once more, and each such record logs one error. Books already in the world, bookmarks and "new"
+  marks are kept.
+
+## [1.3.0] (Minecraft 1.21.1) - 2026-10-30
 
 ### Added
 

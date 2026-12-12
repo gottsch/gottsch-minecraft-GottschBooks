@@ -17,7 +17,7 @@
  */
 package mod.gottsch.neo.gottschbooks.core.text;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +31,7 @@ import java.util.Optional;
  *
  * @author Mark Gottschling on 10/26/2026
  */
-public record ItemReference(String scheme, ResourceLocation id, String components) {
+public record ItemReference(String scheme, Identifier id, String components) {
     /** the scheme of a reference with none: {@code ns:id} is an item */
     public static final String ITEM = "item";
 
@@ -48,7 +48,7 @@ public record ItemReference(String scheme, ResourceLocation id, String component
         int first = head.indexOf(':');
         int second = first < 0 ? -1 : head.indexOf(':', first + 1);
         String scheme = second > 0 ? head.substring(0, first) : ITEM;
-        ResourceLocation id = ResourceLocation.tryParse(second > 0 ? head.substring(first + 1) : head);
+        Identifier id = Identifier.tryParse(second > 0 ? head.substring(first + 1) : head);
         return id == null ? Optional.empty() : Optional.of(new ItemReference(scheme, id, components));
     }
 

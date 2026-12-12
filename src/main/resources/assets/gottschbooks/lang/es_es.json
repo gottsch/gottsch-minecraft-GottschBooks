@@ -37,6 +37,6 @@
   "gottschbooks.unlock.toast.entries": "%s entradas nuevas",
   "gottschbooks.unlock.toast.open": "Pulsa %s para leer",
   "key.gottschbooks.lookup": "Buscar objeto en un manual",
-  "key.categories.gottschbooks": "Gottsch Books",
+  "key.category.gottschbooks.main": "Gottsch Books",
   "item.gottschbooks.book": "Libro"
 }

@@ -37,6 +37,6 @@
   "gottschbooks.unlock.toast.entries": "Новых записей: %s",
   "gottschbooks.unlock.toast.open": "Нажмите %s, чтобы прочитать",
   "key.gottschbooks.lookup": "Найти предмет в справочнике",
-  "key.categories.gottschbooks": "Gottsch Books",
+  "key.category.gottschbooks.main": "Gottsch Books",
   "item.gottschbooks.book": "Книга"
 }

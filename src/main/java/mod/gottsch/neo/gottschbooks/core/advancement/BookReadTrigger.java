@@ -21,13 +21,13 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import mod.gottsch.neo.gottschbooks.api.BookDef;
 import mod.gottsch.neo.gottschbooks.api.GottschBooksRegistries;
-import net.minecraft.advancements.critereon.ContextAwarePredicate;
-import net.minecraft.advancements.critereon.EntityPredicate;
-import net.minecraft.advancements.critereon.SimpleCriterionTrigger;
+import net.minecraft.advancements.criterion.ContextAwarePredicate;
+import net.minecraft.advancements.criterion.EntityPredicate;
+import net.minecraft.advancements.criterion.SimpleCriterionTrigger;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 
@@ -56,38 +56,38 @@ public class BookReadTrigger extends SimpleCriterionTrigger<BookReadTrigger.Trig
         return TriggerInstance.CODEC;
     }
 
-    public void trigger(ServerPlayer player, Set<ResourceLocation> read) {
-        Optional<Registry<BookDef>> books = player.registryAccess().registry(GottschBooksRegistries.BOOK);
+    public void trigger(ServerPlayer player, Set<Identifier> read) {
+        Optional<Registry<BookDef>> books = player.registryAccess().lookup(GottschBooksRegistries.BOOK);
         this.trigger(player, instance -> instance.matches(read, books));
     }
 
-    public record TriggerInstance(Optional<ContextAwarePredicate> player, Optional<ResourceLocation> book,
+    public record TriggerInstance(Optional<ContextAwarePredicate> player, Optional<Identifier> book,
                                   Optional<TagKey<BookDef>> books, Optional<String> allIn)
             implements SimpleCriterionTrigger.SimpleInstance {
         public static final Codec<TriggerInstance> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 EntityPredicate.ADVANCEMENT_CODEC.optionalFieldOf("player").forGetter(TriggerInstance::player),
-                ResourceLocation.CODEC.optionalFieldOf("book").forGetter(TriggerInstance::book),
+                Identifier.CODEC.optionalFieldOf("book").forGetter(TriggerInstance::book),
                 TagKey.hashedCodec(GottschBooksRegistries.BOOK).optionalFieldOf("books").forGetter(TriggerInstance::books),
                 Codec.STRING.optionalFieldOf("all_in").forGetter(TriggerInstance::allIn)
         ).apply(instance, TriggerInstance::new));
 
-        public boolean matches(Set<ResourceLocation> read, Optional<Registry<BookDef>> registry) {
+        public boolean matches(Set<Identifier> read, Optional<Registry<BookDef>> registry) {
             if (book.isPresent() && !read.contains(book.get())) {
                 return false;
             }
-            if (books.isPresent() && !readEvery(read, registry.flatMap(r -> r.getTag(books.get()))
+            if (books.isPresent() && !readEvery(read, registry.flatMap(r -> r.get(books.get()))
                     .map(tag -> tag.stream()).orElseGet(Stream::empty))) {
                 return false;
             }
-            return allIn.isEmpty() || readEvery(read, registry.map(r -> r.holders()
-                    .filter(h -> h.key().location().getNamespace().equals(allIn.get()))
+            return allIn.isEmpty() || readEvery(read, registry.map(r -> r.listElements()
+                    .filter(h -> h.key().identifier().getNamespace().equals(allIn.get()))
                     .<Holder<BookDef>>map(h -> h)).orElseGet(Stream::empty));
         }
 
         /** every enabled book of {@code books} read; false when there are none */
-        private static boolean readEvery(Set<ResourceLocation> read, Stream<Holder<BookDef>> books) {
-            List<ResourceLocation> ids = books.filter(h -> h.value().tracked())
-                    .flatMap(h -> h.unwrapKey().stream()).map(ResourceKey::location).toList();
+        private static boolean readEvery(Set<Identifier> read, Stream<Holder<BookDef>> books) {
+            List<Identifier> ids = books.filter(h -> h.value().tracked())
+                    .flatMap(h -> h.unwrapKey().stream()).map(ResourceKey::identifier).toList();
             return !ids.isEmpty() && read.containsAll(ids);
         }
     }

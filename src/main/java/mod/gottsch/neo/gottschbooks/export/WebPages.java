@@ -24,6 +24,7 @@ import mod.gottsch.neo.gottschbooks.core.text.ItemReference;
 import mod.gottsch.neo.gottschbooks.core.text.LoreText;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
 
 import java.util.ArrayList;
@@ -126,13 +127,14 @@ abstract class WebPages {
      * nowhere (to an entry or chapter that doesn't exist), which is then plain text.
      */
     Optional<String> href(ClickEvent click) {
-        if (click.getAction() == ClickEvent.Action.OPEN_URL) {
-            return Optional.of(click.getValue());
+        if (click instanceof ClickEvent.OpenUrl url) {
+            return Optional.of(url.uri().toString());
         }
-        if (click.getAction() != ClickEvent.Action.CHANGE_PAGE || !click.getValue().startsWith(Inline.ENTRY_LINK)) {
+        Optional<String> link = Inline.entryTarget(click);
+        if (link.isEmpty()) {
             return Optional.empty();
         }
-        String[] target = click.getValue().substring(Inline.ENTRY_LINK.length()).split("#", 2);
+        String[] target = link.get().split("#", 2);
         if (manual == null) {
             return loreAnchor(target).map(anchor -> "#" + anchor(LORE_PAGE, anchor));
         }
@@ -204,7 +206,7 @@ abstract class WebPages {
             }
             String href = style.getClickEvent() == null ? null : href(style.getClickEvent()).orElse(null);
             Run run;
-            if (!style.getFont().equals(Style.DEFAULT_FONT)) {
+            if (!style.getFont().equals(FontDescription.DEFAULT)) {
                 run = new Run(part, false, false, null, href);
             } else {
                 Integer colour = style.getColor() == null ? null : style.getColor().getValue();

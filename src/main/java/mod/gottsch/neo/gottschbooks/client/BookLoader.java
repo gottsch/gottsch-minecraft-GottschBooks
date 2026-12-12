@@ -20,7 +20,7 @@ package mod.gottsch.neo.gottschbooks.client;
 import mod.gottsch.neo.gottschbooks.GottschBooks;
 import mod.gottsch.neo.gottschbooks.core.text.BookParser;
 import mod.gottsch.neo.gottschbooks.core.text.BookText;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
  *
  * @author Mark Gottschling on 10/17/2026
  */
-public class BookLoader extends SimplePreparableReloadListener<Map<ResourceLocation, LoadedBook>> {
+public class BookLoader extends SimplePreparableReloadListener<Map<Identifier, LoadedBook>> {
     private static final String ROOT = "books";
     private static final String BOOK_FILE = "book.md";
     private static final Pattern LOCALE = Pattern.compile("[a-z]{2,3}_[a-z0-9]{2,3}");
@@ -52,24 +52,24 @@ public class BookLoader extends SimplePreparableReloadListener<Map<ResourceLocat
     /** the default page art's paper colour */
     static final int PAGE_COLOUR = 0xEADCB8;
 
-    private static volatile Map<ResourceLocation, LoadedBook> books = Map.of();
+    private static volatile Map<Identifier, LoadedBook> books = Map.of();
 
-    public static Optional<LoadedBook> get(ResourceLocation id) {
+    public static Optional<LoadedBook> get(Identifier id) {
         return Optional.ofNullable(books.get(id));
     }
 
     /** every loaded book, by id */
-    public static Map<ResourceLocation, LoadedBook> all() {
+    public static Map<Identifier, LoadedBook> all() {
         return books;
     }
 
     @Override
-    protected Map<ResourceLocation, LoadedBook> prepare(ResourceManager manager, ProfilerFiller profiler) {
-        Map<ResourceLocation, BookText> metas = new HashMap<>();
-        Map<ResourceLocation, Map<String, Map<String, BookText>>> entries = new HashMap<>();
+    protected Map<Identifier, LoadedBook> prepare(ResourceManager manager, ProfilerFiller profiler) {
+        Map<Identifier, BookText> metas = new HashMap<>();
+        Map<Identifier, Map<String, Map<String, BookText>>> entries = new HashMap<>();
 
-        for (Map.Entry<ResourceLocation, Resource> file : manager.listResources(ROOT, rl -> rl.getPath().endsWith(".md")).entrySet()) {
-            ResourceLocation location = file.getKey();
+        for (Map.Entry<Identifier, Resource> file : manager.listResources(ROOT, rl -> rl.getPath().endsWith(".md")).entrySet()) {
+            Identifier location = file.getKey();
             // books/<book...>/book.md, or books/<book...>/<locale>/<entry...>.md: the first segment that looks like
             // a locale ends the book's id, and everything after it names the entry (categories/gems, say)
             List<String> parts = List.of(location.getPath().substring(ROOT.length() + 1).split("/"));
@@ -96,7 +96,7 @@ public class BookLoader extends SimplePreparableReloadListener<Map<ResourceLocat
             }
         }
 
-        Map<ResourceLocation, LoadedBook> loaded = new HashMap<>();
+        Map<Identifier, LoadedBook> loaded = new HashMap<>();
         entries.forEach((id, byEntry) -> loaded.put(id, new LoadedBook(id, metas.getOrDefault(id, NO_META), Map.copyOf(byEntry))));
         metas.keySet().stream().filter(id -> !entries.containsKey(id))
                 .forEach(id -> GottschBooks.LOGGER.warn("book {} has a book.md but no text", id));
@@ -104,16 +104,16 @@ public class BookLoader extends SimplePreparableReloadListener<Map<ResourceLocat
     }
 
     @Override
-    protected void apply(Map<ResourceLocation, LoadedBook> prepared, ResourceManager manager, ProfilerFiller profiler) {
+    protected void apply(Map<Identifier, LoadedBook> prepared, ResourceManager manager, ProfilerFiller profiler) {
         books = Map.copyOf(prepared);
         GottschBooks.LOGGER.debug("loaded {} books", books.size());
     }
 
-    private static ResourceLocation bookId(ResourceLocation file, List<String> path) {
-        return ResourceLocation.fromNamespaceAndPath(file.getNamespace(), String.join("/", path));
+    private static Identifier bookId(Identifier file, List<String> path) {
+        return Identifier.fromNamespaceAndPath(file.getNamespace(), String.join("/", path));
     }
 
-    private static BookText read(ResourceLocation location, Resource resource) throws IOException {
+    private static BookText read(Identifier location, Resource resource) throws IOException {
         try (BufferedReader reader = resource.openAsReader()) {
             String source = reader.lines().collect(Collectors.joining("\n"));
             warnLowContrast(location, source);
@@ -125,7 +125,7 @@ public class BookLoader extends SimplePreparableReloadListener<Map<ResourceLocat
      * Logs each hex colour ({@code {#rrggbb}}) that is hard to read on the default page (contrast under 3:1); the book
      * still loads. Vanilla's named colours are the author's call and aren't checked.
      */
-    private static void warnLowContrast(ResourceLocation location, String source) {
+    private static void warnLowContrast(Identifier location, String source) {
         Matcher m = HEX_COLOUR.matcher(source);
         while (m.find()) {
             int rgb = Integer.parseInt(m.group(1), 16);

@@ -17,7 +17,7 @@
  */
 package mod.gottsch.neo.gottschbooks.core;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -32,11 +32,11 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author Mark Gottschling on 10/28/2026
  */
 class UnlocksTest {
-    private static final ResourceLocation GUIDE = ResourceLocation.parse("example:field_guide");
-    private static final ResourceLocation OTHER = ResourceLocation.parse("example:other_manual");
-    private static final ResourceLocation DIAMOND = ResourceLocation.parse("minecraft:story/mine_diamond");
-    private static final ResourceLocation IRON = ResourceLocation.parse("minecraft:story/smelt_iron");
-    private static final ResourceLocation NETHER = ResourceLocation.parse("minecraft:story/enter_the_nether");
+    private static final Identifier GUIDE = Identifier.parse("example:field_guide");
+    private static final Identifier OTHER = Identifier.parse("example:other_manual");
+    private static final Identifier DIAMOND = Identifier.parse("minecraft:story/mine_diamond");
+    private static final Identifier IRON = Identifier.parse("minecraft:story/smelt_iron");
+    private static final Identifier NETHER = Identifier.parse("minecraft:story/enter_the_nether");
 
     private static final List<Unlocks.Lock> LOCKS = List.of(
             new Unlocks.Lock(GUIDE, "diamonds", DIAMOND),
@@ -60,7 +60,7 @@ class UnlocksTest {
 
     @Test
     void anAdvancementUnlocksEveryEntryLockedBehindIt() {
-        Map<ResourceLocation, List<String>> unlocked = Unlocks.unlocked(LOCKS, Set.of(DIAMOND), book -> true);
+        Map<Identifier, List<String>> unlocked = Unlocks.unlocked(LOCKS, Set.of(DIAMOND), book -> true);
         assertEquals(List.of(GUIDE, OTHER), List.copyOf(unlocked.keySet()), "books in the order of the locks");
         assertEquals(List.of("diamonds", "deep_mining"), unlocked.get(GUIDE), "entries in contents order");
         assertEquals(List.of("gems"), unlocked.get(OTHER));
@@ -68,20 +68,20 @@ class UnlocksTest {
 
     @Test
     void severalAdvancementsAtOnceGroupByBook() {
-        Map<ResourceLocation, List<String>> unlocked = Unlocks.unlocked(LOCKS, Set.of(IRON, NETHER), book -> true);
+        Map<Identifier, List<String>> unlocked = Unlocks.unlocked(LOCKS, Set.of(IRON, NETHER), book -> true);
         assertEquals(Map.of(GUIDE, List.of("iron"), OTHER, List.of("nether")), unlocked);
     }
 
     @Test
     void booksThePlayerCannotReadAreLeftOut() {
-        Map<ResourceLocation, List<String>> unlocked = Unlocks.unlocked(LOCKS, Set.of(DIAMOND), GUIDE::equals);
+        Map<Identifier, List<String>> unlocked = Unlocks.unlocked(LOCKS, Set.of(DIAMOND), GUIDE::equals);
         assertEquals(Map.of(GUIDE, List.of("diamonds", "deep_mining")), unlocked);
         assertTrue(Unlocks.unlocked(LOCKS, Set.of(DIAMOND), book -> false).isEmpty());
     }
 
     @Test
     void anAdvancementNoEntryNeedsUnlocksNothing() {
-        assertTrue(Unlocks.unlocked(LOCKS, Set.of(ResourceLocation.parse("minecraft:story/root")), book -> true).isEmpty());
+        assertTrue(Unlocks.unlocked(LOCKS, Set.of(Identifier.parse("minecraft:story/root")), book -> true).isEmpty());
     }
 
     @Test

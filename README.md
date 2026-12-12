@@ -1,10 +1,10 @@
-# Gottsch Books (NeoForge 1.21.1)
+# Gottsch Books (NeoForge 26.1.2)
 
 An in-game book library: lore books and mod manuals written in a Markdown subset, read in a
 vanilla-styled book screen. A replacement for Patchouli in gottsch's mods, usable by any mod.
 
 - **Mod id:** `gottschbooks`
-- **Maven:** `gottsch:gottschbooks-neoforge-1.21.1:<version>`
+- **Maven:** `gottsch:gottschbooks-neoforge-26.1.2:<version>`
 - **No dependencies** beyond NeoForge (not even GottschCore).
 
 Books are pure data: a resource pack and a datapack can add one, and the library's own `gottschbooks:book` item
@@ -44,7 +44,7 @@ how-to. `./gradlew aiKit` builds it (it is also built with the jar, into `build/
 
 1. **Start a chat** and attach (or paste) `AI-INSTRUCTIONS.md`, your docs, and a list of your item and recipe ids
    (your `en_us.json` lang file and recipe folder will do). Say what you want: "a manual for my mod, for NeoForge
-   1.21.1". It asks for anything it still needs.
+   26.1.2". It asks for anything it still needs.
 2. **Ask for the outline first**, the categories and entries, and fix it before any files are written. Then ask for
    one category per reply ("write the Machines category"), so no reply gets cut off. Free plans limit replies and
    messages, so a big manual may take a couple of sessions.
@@ -80,7 +80,7 @@ same text can be your mod's wiki or mod-page content. See [Exporting a book](WRI
 **Books that are part of the game** (nest it, require it):
 
 ```groovy
-jarJar(implementation("gottsch:gottschbooks-neoforge-1.21.1")) {
+jarJar(implementation("gottsch:gottschbooks-neoforge-26.1.2")) {
     version { strictly "[1.0,2.0)"; prefer "1.0.0" }
 }
 ```

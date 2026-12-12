@@ -22,7 +22,7 @@ import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientAdvancements;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Entry locks: an entry with {@code advancement: ns:id} stays hidden until the player has that advancement. Reads the
@@ -34,7 +34,7 @@ public final class Locks {
 
     private Locks() {}
 
-    public static boolean has(ResourceLocation advancement) {
+    public static boolean has(Identifier advancement) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection == null) {
             return false;

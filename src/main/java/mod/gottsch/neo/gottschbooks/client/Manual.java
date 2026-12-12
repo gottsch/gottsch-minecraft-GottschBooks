@@ -21,7 +21,7 @@ import mod.gottsch.neo.gottschbooks.core.text.Block;
 import mod.gottsch.neo.gottschbooks.core.text.BookText;
 import mod.gottsch.neo.gottschbooks.core.text.Inline;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -50,7 +50,7 @@ public final class Manual {
 
     public record Category(String id, Component title, String icon, List<Block> description) {}
 
-    public record Entry(String id, Component title, String category, String icon, Optional<ResourceLocation> advancement,
+    public record Entry(String id, Component title, String category, String icon, Optional<Identifier> advancement,
                         BookText text) {
         public boolean unlocked() {
             return advancement.map(Locks::has).orElse(true);
@@ -92,7 +92,7 @@ public final class Manual {
             } else {
                 entries.add(new Sortable<>(sort, entryTitle.getString(), new Entry(name, entryTitle,
                         text.get("category").orElse(""), text.get("icon").orElse(""),
-                        text.get("advancement").map(ResourceLocation::tryParse), text)));
+                        text.get("advancement").map(Identifier::tryParse), text)));
             }
         }
         Map<String, Entry> byId = new LinkedHashMap<>();

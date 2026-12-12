@@ -17,7 +17,7 @@
  */
 package mod.gottsch.neo.gottschbooks.core.text;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ItemReferenceTest {
 
     private static ItemReference ref(String scheme, String id, String components) {
-        return new ItemReference(scheme, ResourceLocation.parse(id), components);
+        return new ItemReference(scheme, Identifier.parse(id), components);
     }
 
     @Test

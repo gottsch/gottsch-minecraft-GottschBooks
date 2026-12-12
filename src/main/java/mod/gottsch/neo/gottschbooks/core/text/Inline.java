@@ -17,14 +17,21 @@
  */
 package mod.gottsch.neo.gottschbooks.core.text;
 
+import javax.annotation.Nullable;
+import mod.gottsch.neo.gottschbooks.GottschBooks;
 import net.minecraft.ChatFormatting;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -80,9 +87,9 @@ public final class Inline {
                 int end = text.indexOf('}', i);
                 String name = end < 0 ? "" : text.substring(i + 1, end);
                 Optional<TextColor> colour = colour(name);
-                Optional<ResourceLocation> font = font(name);
+                Optional<Identifier> font = font(name);
                 boolean closed = text.indexOf("{}", end) >= 0;
-                if (end == i + 1 && (style.getColor() != null || !style.getFont().equals(Style.DEFAULT_FONT))) {
+                if (end == i + 1 && (style.getColor() != null || !style.getFont().equals(FontDescription.DEFAULT))) {
                     // {} ends the colour and the font
                     flush(root, run, style);
                     style = style.withColor((TextColor) null).withFont(null);
@@ -93,7 +100,7 @@ public final class Inline {
                     i = end + 1;
                 } else if (font.isPresent() && closed) {
                     flush(root, run, style);
-                    style = style.withFont(font.get());
+                    style = style.withFont(new FontDescription.Resource(font.get()));
                     i = end + 1;
                 } else {
                     run.append(c);
@@ -110,6 +117,7 @@ public final class Inline {
 
     /** where a book link leads: {@code entry:<entry>[#anchor]} (another entry of the same book) */
     public static final String ENTRY_LINK = "entry:";
+    private static final Identifier ENTRY_CLICK = Identifier.fromNamespaceAndPath(GottschBooks.MOD_ID, "entry");
     /** links are underlined in a dark blue that reads on the page */
     private static final Style LINK = Style.EMPTY.withUnderlined(true).withColor(0x1E4FA0);
     private static final Pattern ENTRY_TARGET = Pattern.compile("entry:[a-z0-9_./-]+(#[a-z0-9_-]+)?");
@@ -120,8 +128,8 @@ public final class Inline {
 
     /**
      * {@code [text](entry:id#anchor)} or {@code [text](https://...)} starting at {@code open}; null when it isn't one,
-     * so {@code [brackets]} in ordinary text stay as they are. Entry links ride on {@code CHANGE_PAGE}, which the
-     * book screen handles; web links use {@code OPEN_URL}, which asks the player before opening.
+     * so {@code [brackets]} in ordinary text stay as they are. Entry links are {@link #entryLink custom clicks},
+     * which the book screen handles; web links use {@code OPEN_URL}, which asks the player before opening.
      */
     private static Link link(String text, int open) {
         int close = text.indexOf("](", open + 1);
@@ -135,13 +143,28 @@ public final class Inline {
         String target = text.substring(close + 2, end).strip();
         ClickEvent click;
         if (ENTRY_TARGET.matcher(target).matches()) {
-            click = new ClickEvent(ClickEvent.Action.CHANGE_PAGE, target);
+            click = entryLink(target.substring(ENTRY_LINK.length()));
         } else if (URL_TARGET.matcher(target).matches()) {
-            click = new ClickEvent(ClickEvent.Action.OPEN_URL, target);
+            try {
+                click = new ClickEvent.OpenUrl(new URI(target));
+            } catch (URISyntaxException e) {
+                return null;
+            }
         } else {
             return null;
         }
         return new Link(text.substring(open + 1, close), click, end + 1);
+    }
+
+    /** a click that opens {@code target} ({@code entry} or {@code entry#anchor}) of the same book */
+    public static ClickEvent entryLink(String target) {
+        return new ClickEvent.Custom(ENTRY_CLICK, Optional.of(StringTag.valueOf(target)));
+    }
+
+    /** where an {@link #entryLink} leads; empty for no click, or any other */
+    public static Optional<String> entryTarget(@Nullable ClickEvent click) {
+        return click instanceof ClickEvent.Custom custom && custom.id().equals(ENTRY_CLICK)
+                ? custom.payload().flatMap(Tag::asString) : Optional.empty();
     }
 
     /** {@code gold}, {@code dark_aqua} (vanilla's 16 colour names) or {@code #d4a017} */
@@ -154,8 +177,8 @@ public final class Inline {
     }
 
     /** {@code font:mypack:icons}: the font a run is drawn in, as in a resource pack's {@code font/} folder */
-    public static Optional<ResourceLocation> font(String name) {
-        return name.startsWith(FONT) ? Optional.ofNullable(ResourceLocation.tryParse(name.substring(FONT.length())))
+    public static Optional<Identifier> font(String name) {
+        return name.startsWith(FONT) ? Optional.ofNullable(Identifier.tryParse(name.substring(FONT.length())))
                 : Optional.empty();
     }
 

@@ -20,7 +20,7 @@ package mod.gottsch.neo.gottschbooks.core.lint;
 import mod.gottsch.neo.gottschbooks.core.text.BookParser;
 import mod.gottsch.neo.gottschbooks.core.text.BookText;
 import mod.gottsch.neo.gottschbooks.core.text.LoreText;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -96,7 +96,7 @@ public record LintBook(String id, BookText meta, Map<String, Map<String, BookTex
             }
             String namespace = parts.get(0);
             String path = String.join("/", parts.subList(2, parts.size()));
-            if (!ResourceLocation.isValidNamespace(namespace) || !ResourceLocation.isValidPath(path)) {
+            if (!Identifier.isValidNamespace(namespace) || !Identifier.isValidPath(path)) {
                 problems.add(new BookLint.Problem(file, "file name isn't lowercase a-z, 0-9, _, -, . and /, so the game never loads it"));
                 return;
             }

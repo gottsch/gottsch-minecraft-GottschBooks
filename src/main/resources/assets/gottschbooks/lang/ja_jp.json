@@ -37,6 +37,6 @@
   "gottschbooks.unlock.toast.entries": "新しい項目 %s件",
   "gottschbooks.unlock.toast.open": "%sキーで読む",
   "key.gottschbooks.lookup": "マニュアルでアイテムを調べる",
-  "key.categories.gottschbooks": "Gottsch Books",
+  "key.category.gottschbooks.main": "Gottsch Books",
   "item.gottschbooks.book": "本"
 }

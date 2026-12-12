@@ -20,7 +20,7 @@ package mod.gottsch.neo.gottschbooks.core;
 import mod.gottsch.neo.gottschbooks.GottschBooks;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -36,10 +36,10 @@ public final class GottschBooksComponents {
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, GottschBooks.MOD_ID);
 
     /** which book a stack is: its id ({@code assets/<namespace>/books/<path>/}, and its {@code gottschbooks:book} entry) */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ResourceLocation>> BOOK =
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Identifier>> BOOK =
             DATA_COMPONENTS.registerComponentType("book", builder -> builder
-                    .persistent(ResourceLocation.CODEC)
-                    .networkSynchronized(ResourceLocation.STREAM_CODEC));
+                    .persistent(Identifier.CODEC)
+                    .networkSynchronized(Identifier.STREAM_CODEC));
 
     private GottschBooksComponents() {}
 

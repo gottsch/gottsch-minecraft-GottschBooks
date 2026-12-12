@@ -21,7 +21,7 @@ import mod.gottsch.neo.gottschbooks.core.BookReading;
 import mod.gottsch.neo.gottschbooks.core.GottschBooksComponents;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -40,38 +40,38 @@ public final class Books {
     private Books() {}
 
     /** a stack of {@code item} that is book {@code id} */
-    public static ItemStack of(Item item, ResourceLocation id) {
+    public static ItemStack of(Item item, Identifier id) {
         ItemStack stack = new ItemStack(item);
         setId(stack, id);
         return stack;
     }
 
-    public static Optional<ResourceLocation> getId(ItemStack stack) {
+    public static Optional<Identifier> getId(ItemStack stack) {
         return Optional.ofNullable(stack.get(GottschBooksComponents.BOOK.get()));
     }
 
-    public static void setId(ItemStack stack, ResourceLocation id) {
+    public static void setId(ItemStack stack, Identifier id) {
         stack.set(GottschBooksComponents.BOOK.get(), id);
     }
 
     /** the book's {@code gottschbooks:book} entry, from {@code holders} (the level's, or the creative tab's) */
-    public static Optional<BookDef> getDef(ResourceLocation id, HolderLookup.Provider holders) {
+    public static Optional<BookDef> getDef(Identifier id, HolderLookup.Provider holders) {
         return holders.lookup(GottschBooksRegistries.BOOK)
                 .flatMap(books -> books.get(ResourceKey.create(GottschBooksRegistries.BOOK, id)))
                 .map(holder -> holder.value());
     }
 
     /** the ids of the books {@code player} has read (server side; the client copy is not synced) */
-    public static Set<ResourceLocation> read(Player player) {
+    public static Set<Identifier> read(Player player) {
         return BookReading.read(player);
     }
 
-    public static boolean hasRead(Player player, ResourceLocation book) {
+    public static boolean hasRead(Player player, Identifier book) {
         return read(player).contains(book);
     }
 
     /** Records that {@code player} read {@code book} and fires {@code gottschbooks:book_read}. */
-    public static void markRead(ServerPlayer player, ResourceLocation book) {
+    public static void markRead(ServerPlayer player, Identifier book) {
         BookReading.markRead(player, book);
     }
 }

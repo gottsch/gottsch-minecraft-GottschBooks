@@ -17,13 +17,14 @@
  */
 package mod.gottsch.neo.gottschbooks.client;
 
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
-import net.minecraft.client.gui.components.toasts.ToastComponent;
+import net.minecraft.client.gui.components.toasts.ToastManager;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
  * @author Mark Gottschling on 10/28/2026
  */
 public final class UnlockToast implements Toast {
-    private static final ResourceLocation BACKGROUND = ResourceLocation.withDefaultNamespace("toast/advancement");
+    private static final Identifier BACKGROUND = Identifier.withDefaultNamespace("toast/advancement");
     /** how long it shows, before the player's notification time setting */
     private static final long DISPLAY_MILLIS = 8000;
     /** how long the second line shows the entry, then the key, in turn */
@@ -43,7 +44,7 @@ public final class UnlockToast implements Toast {
     private static final int TEXT_X = 30, TEXT_W = 125;
     private static final int TITLE_COLOR = 0xFFFFFF00, TEXT_COLOR = 0xFFFFFFFF;
 
-    private final ResourceLocation book;
+    private final Identifier book;
     private final String entry;
     private final ItemStack icon;
     private final Component title;
@@ -58,7 +59,7 @@ public final class UnlockToast implements Toast {
      * @param entry the entry the key opens
      * @param hint  the key's line, or null when the key is unbound
      */
-    public UnlockToast(ResourceLocation book, String entry, ItemStack icon, Component title, Component detail,
+    public UnlockToast(Identifier book, String entry, ItemStack icon, Component title, Component detail,
                        @Nullable Component hint) {
         this.book = book;
         this.entry = entry;
@@ -68,7 +69,7 @@ public final class UnlockToast implements Toast {
         this.hint = hint;
     }
 
-    public ResourceLocation book() {
+    public Identifier book() {
         return book;
     }
 
@@ -92,18 +93,25 @@ public final class UnlockToast implements Toast {
     }
 
     @Override
-    public Visibility render(GuiGraphics g, ToastComponent toasts, long timeSinceLastVisible) {
-        drawnAt = Util.getMillis();
-        Font font = toasts.getMinecraft().font;
-        g.blitSprite(BACKGROUND, 0, 0, width(), height());
-        g.drawString(font, cut(font, title), TEXT_X, 7, TITLE_COLOR, false);
-        Component line = hint != null && (timeSinceLastVisible / LINE_MILLIS) % 2 == 1 ? hint : detail;
-        g.drawString(font, cut(font, line), TEXT_X, 18, TEXT_COLOR, false);
-        g.renderFakeItem(icon, 8, 8);
-        if (timeSinceLastVisible >= DISPLAY_MILLIS * toasts.getNotificationDisplayTimeMultiplier()) {
+    public Visibility getWantedVisibility() {
+        return gone ? Visibility.HIDE : Visibility.SHOW;
+    }
+
+    @Override
+    public void update(ToastManager toasts, long fullyVisibleFor) {
+        if (fullyVisibleFor >= DISPLAY_MILLIS * toasts.getNotificationDisplayTimeMultiplier()) {
             gone = true;
         }
-        return gone ? Visibility.HIDE : Visibility.SHOW;
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, Font font, long fullyVisibleFor) {
+        drawnAt = Util.getMillis();
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND, 0, 0, width(), height());
+        g.text(font, cut(font, title), TEXT_X, 7, TITLE_COLOR, false);
+        Component line = hint != null && (fullyVisibleFor / LINE_MILLIS) % 2 == 1 ? hint : detail;
+        g.text(font, cut(font, line), TEXT_X, 18, TEXT_COLOR, false);
+        g.fakeItem(icon, 8, 8);
     }
 
     /** {@code text} on one line, cut short with "…" to fit beside the icon */

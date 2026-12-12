@@ -17,7 +17,7 @@
  */
 package mod.gottsch.neo.gottschbooks.core;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -36,13 +36,13 @@ import java.util.function.Predicate;
 public final class Unlocks {
 
     /** manual {@code book}'s {@code entry}, hidden until the player has {@code advancement} */
-    public record Lock(ResourceLocation book, String entry, ResourceLocation advancement) {}
+    public record Lock(Identifier book, String entry, Identifier advancement) {}
 
     private Unlocks() {}
 
     /** the advancements done {@code now} that weren't {@code before}; one revoked since counts for nothing */
-    public static Set<ResourceLocation> newlyDone(Set<ResourceLocation> before, Set<ResourceLocation> now) {
-        Set<ResourceLocation> newly = new HashSet<>(now);
+    public static Set<Identifier> newlyDone(Set<Identifier> before, Set<Identifier> now) {
+        Set<Identifier> newly = new HashSet<>(now);
         newly.removeAll(before);
         return newly;
     }
@@ -51,9 +51,9 @@ public final class Unlocks {
      * The entries of {@code locks} that {@code newlyDone} opens, in books the player can {@code read}: book to entries,
      * both in the order of {@code locks}.
      */
-    public static Map<ResourceLocation, List<String>> unlocked(List<Lock> locks, Set<ResourceLocation> newlyDone,
-                                                               Predicate<ResourceLocation> read) {
-        Map<ResourceLocation, List<String>> unlocked = new LinkedHashMap<>();
+    public static Map<Identifier, List<String>> unlocked(List<Lock> locks, Set<Identifier> newlyDone,
+                                                               Predicate<Identifier> read) {
+        Map<Identifier, List<String>> unlocked = new LinkedHashMap<>();
         if (newlyDone.isEmpty()) {
             return unlocked;
         }

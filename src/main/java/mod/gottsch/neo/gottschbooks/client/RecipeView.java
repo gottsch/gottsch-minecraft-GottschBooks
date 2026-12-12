@@ -17,17 +17,21 @@
  */
 package mod.gottsch.neo.gottschbooks.client;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.AbstractCookingRecipe;
-import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.ShapedRecipe;
-import net.minecraft.world.item.crafting.SmithingTransformRecipe;
-import net.minecraft.world.item.crafting.SmithingTrimRecipe;
+import net.minecraft.world.item.crafting.display.FurnaceRecipeDisplay;
+import net.minecraft.world.item.crafting.display.RecipeDisplay;
+import net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay;
+import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
+import net.minecraft.world.item.crafting.display.SlotDisplay;
+import net.minecraft.world.item.crafting.display.SlotDisplayContext;
+import net.minecraft.world.item.crafting.display.SmithingRecipeDisplay;
+import net.minecraft.world.item.crafting.display.StonecutterRecipeDisplay;
+import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -53,51 +57,64 @@ record RecipeView(int columns, List<ItemStack[]> slots, ItemStack station, ItemS
         return Math.max(1, (slots.size() + columns - 1) / columns);
     }
 
-    /** empty for a recipe with nothing to show, such as dyeing armour, whose ingredients are worked out in code */
-    static Optional<RecipeView> of(Recipe<?> recipe, HolderLookup.Provider registries) {
-        ItemStack result = recipe.getResultItem(registries);
-        if (recipe instanceof CraftingRecipe) {
-            List<Ingredient> ingredients = recipe.getIngredients();
-            if (ingredients.isEmpty()) {
-                return Optional.empty();
+    /**
+     * empty for a recipe with nothing to show: one whose ingredients or result are worked out in code, or a mod's that
+     * has no recipe display, which is where the result comes from
+     */
+    static Optional<RecipeView> of(Recipe<?> recipe, Level level) {
+        Optional<RecipeDisplay> found = recipe.display().stream().findFirst();
+        ItemStack result = result(recipe, level);
+        if (found.isEmpty() || result.isEmpty()) {
+            return Optional.empty();
+        }
+        RecipeDisplay display = found.get();
+        ContextMap context = SlotDisplayContext.fromLevel(level);
+        ItemStack station = display.craftingStation().resolveForFirstStack(context);
+        return switch (display) {
+            case ShapedCraftingRecipeDisplay shaped -> grid(shaped.ingredients(), shaped.width(), result, context);
+            case ShapelessCraftingRecipeDisplay shapeless -> grid(shapeless.ingredients(), 3, result, context);
+            case FurnaceRecipeDisplay cooking -> Optional.of(new RecipeView(1, slots(List.of(cooking.ingredient()), context), station,
+                    result, Component.translatable("gottschbooks.recipe.time", seconds(cooking.duration()))));
+            case SmithingRecipeDisplay smithing -> Optional.of(new RecipeView(3,
+                    slots(List.of(smithing.template(), smithing.base(), smithing.addition()), context), station, result, null));
+            case StonecutterRecipeDisplay cutting -> Optional.of(new RecipeView(1, slots(List.of(cutting.input()), context), station, result, null));
+            default -> {
+                // anything else: its ingredients, three to a row
+                List<SlotDisplay> ingredients = recipe.placementInfo().ingredients().stream().map(Ingredient::display).toList();
+                // a crafting table would be wrong for a machine's recipe
+                yield ingredients.isEmpty() ? Optional.empty() : Optional.of(new RecipeView(Math.min(3, ingredients.size()),
+                        slots(ingredients, context), station.is(Items.CRAFTING_TABLE) ? ItemStack.EMPTY : station, result, null));
             }
-            int width = recipe instanceof ShapedRecipe shaped ? shaped.getWidth() : 3;
-            List<ItemStack[]> grid = new ArrayList<>(Arrays.asList(new ItemStack[9][]));
-            for (int i = 0; i < ingredients.size() && i < 9; i++) {
-                int cell = (i / width) * 3 + i % width;
-                if (cell < 9) {
-                    grid.set(cell, ingredients.get(i).getItems());
-                }
-            }
-            return Optional.of(new RecipeView(3, grid, ItemStack.EMPTY, result, null));
-        }
-        if (recipe instanceof AbstractCookingRecipe cooking) {
-            return Optional.of(new RecipeView(1, slots(cooking.getIngredients()), cooking.getToastSymbol(), result,
-                    Component.translatable("gottschbooks.recipe.time", seconds(cooking.getCookingTime()))));
-        }
-        if (recipe instanceof SmithingTransformRecipe smithing) {
-            return Optional.of(new RecipeView(3, slots(List.of(smithing.template, smithing.base, smithing.addition)),
-                    smithing.getToastSymbol(), result, null));
-        }
-        if (recipe instanceof SmithingTrimRecipe smithing) {
-            return Optional.of(new RecipeView(3, slots(List.of(smithing.template, smithing.base, smithing.addition)),
-                    smithing.getToastSymbol(), result, null));
-        }
-        // stonecutting, and anything else: its ingredients, three to a row
-        List<Ingredient> ingredients = recipe.getIngredients();
+        };
+    }
+
+    /** what {@code recipe} makes; empty when it doesn't say */
+    static ItemStack result(Recipe<?> recipe, Level level) {
+        return recipe.display().stream().findFirst()
+                .map(display -> display.result().resolveForFirstStack(SlotDisplayContext.fromLevel(level))).orElse(ItemStack.EMPTY);
+    }
+
+    /** crafting, in a 3x3 grid as the table shows it */
+    private static Optional<RecipeView> grid(List<SlotDisplay> ingredients, int width, ItemStack result, ContextMap context) {
         if (ingredients.isEmpty()) {
             return Optional.empty();
         }
-        // a recipe that doesn't name its station reports the crafting table, which would be wrong here
-        ItemStack station = recipe.getToastSymbol();
-        if (station.is(Items.CRAFTING_TABLE)) {
-            station = ItemStack.EMPTY;
+        List<ItemStack[]> grid = new ArrayList<>(Arrays.asList(new ItemStack[9][]));
+        for (int i = 0; i < ingredients.size() && i < 9; i++) {
+            int cell = (i / width) * 3 + i % width;
+            if (cell < 9) {
+                grid.set(cell, items(ingredients.get(i), context));
+            }
         }
-        return Optional.of(new RecipeView(Math.min(3, ingredients.size()), slots(ingredients), station, result, null));
+        return Optional.of(new RecipeView(3, grid, ItemStack.EMPTY, result, null));
     }
 
-    private static List<ItemStack[]> slots(List<Ingredient> ingredients) {
-        return ingredients.stream().map(Ingredient::getItems).toList();
+    private static List<ItemStack[]> slots(List<SlotDisplay> ingredients, ContextMap context) {
+        return ingredients.stream().map(ingredient -> items(ingredient, context)).toList();
+    }
+
+    private static ItemStack[] items(SlotDisplay slot, ContextMap context) {
+        return slot.resolveForStacks(context).toArray(ItemStack[]::new);
     }
 
     /** 200 ticks is "10", 50 is "2.5" */
