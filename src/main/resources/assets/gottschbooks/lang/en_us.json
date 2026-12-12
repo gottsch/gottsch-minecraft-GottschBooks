@@ -37,6 +37,6 @@
   "gottschbooks.unlock.toast.entries": "%s new entries",
   "gottschbooks.unlock.toast.open": "Press %s to read",
   "key.gottschbooks.lookup": "Look Up Item in a Manual",
-  "key.categories.gottschbooks": "Gottsch Books",
+  "key.category.gottschbooks.main": "Gottsch Books",
   "item.gottschbooks.book": "Book"
 }

@@ -17,7 +17,7 @@
  */
 package mod.gottsch.neo.gottschbooks.api;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Optional;
@@ -36,5 +36,5 @@ public interface IllustrationProvider {
      *           {@code preset:magictreasures:ring_of_life_death})
      * @return the stack to draw, or empty when there is no such thing (the reader then leaves the picture out)
      */
-    Optional<ItemStack> get(ResourceLocation id);
+    Optional<ItemStack> get(Identifier id);
 }

@@ -20,7 +20,7 @@ package mod.gottsch.neo.gottschbooks.export;
 import mod.gottsch.neo.gottschbooks.client.LoadedBook;
 import mod.gottsch.neo.gottschbooks.core.text.BookParser;
 import mod.gottsch.neo.gottschbooks.core.text.BookText;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -133,7 +133,7 @@ public final class BookExport {
         return BookParser.parse(Files.readString(file, StandardCharsets.UTF_8));
     }
 
-    private static ResourceLocation bookId(Path folder) {
+    private static Identifier bookId(Path folder) {
         Path absolute = folder.toAbsolutePath().normalize();
         List<String> path = new ArrayList<>();
         for (Path at = absolute; at != null && at.getFileName() != null; at = at.getParent()) {
@@ -141,13 +141,13 @@ public final class BookExport {
             path.add(0, at.getFileName().toString());
             if (parent != null && parent.getFileName() != null && parent.getFileName().toString().equals(BOOKS)
                     && parent.getParent() != null && parent.getParent().getFileName() != null) {
-                ResourceLocation id = ResourceLocation.tryBuild(parent.getParent().getFileName().toString(), String.join("/", path));
+                Identifier id = Identifier.tryBuild(parent.getParent().getFileName().toString(), String.join("/", path));
                 if (id != null) {
                     return id;
                 }
             }
         }
-        ResourceLocation id = ResourceLocation.tryBuild("book", absolute.getFileName().toString().toLowerCase(Locale.ROOT));
-        return id != null ? id : ResourceLocation.fromNamespaceAndPath("book", "book");
+        Identifier id = Identifier.tryBuild("book", absolute.getFileName().toString().toLowerCase(Locale.ROOT));
+        return id != null ? id : Identifier.fromNamespaceAndPath("book", "book");
     }
 }

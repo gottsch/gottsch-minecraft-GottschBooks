@@ -2,8 +2,8 @@
 
 Gottsch Books reads books written in a small subset of Markdown, one file per entry per language, from your mod's
 (or a resource pack's) assets. This page covers everything a book can contain and how to wire it into a mod. The
-format and every feature are the same on NeoForge 1.21.1 and Forge 1.20.1. Where the two differ (item data in
-commands and loot tables, and the build setup), both forms are shown.
+format and every feature are the same on NeoForge 26.1.2, NeoForge 1.21.1 and Forge 1.20.1. Where they differ (item
+data, Java and the build setup), each form is shown.
 
 - [Two kinds of book](#two-kinds-of-book)
 - [No code needed](#no-code-needed)
@@ -43,7 +43,7 @@ A book is entirely data: a resource pack holds its text and art, and a datapack 
 players' hands, use the library's own item, `gottschbooks:book`, which opens whatever book its stack names:
 
 ```
-/give @p gottschbooks:book[gottschbooks:book="mymod:guide"]       (NeoForge 1.21.1: a data component)
+/give @p gottschbooks:book[gottschbooks:book="mymod:guide"]       (NeoForge: a data component)
 /give @p gottschbooks:book{"gottschbooks:book":"mymod:guide"}     (Forge 1.20.1: stack NBT)
 ```
 
@@ -53,7 +53,7 @@ players' hands, use the library's own item, `gottschbooks:book`, which opens wha
 - **Put it in loot:** a loot table entry for `gottschbooks:book` with a `set_components` function setting
   `"gottschbooks:book": "mymod:guide"` (on 1.20.1, `set_nbt` with `{"gottschbooks:book":"mymod:guide"}`).
 - **Name it:** a lang line `"book.mymod.guide": "My Guide"` in your resource pack, or on the stack (`item_name` on
-  1.21.1, a `display` name on 1.20.1).
+  NeoForge, a `display` name on Forge 1.20.1).
 - **Open it from a command block or function:** `/gottschbooks open @p mymod:guide`.
 - **Put it on a lectern:** use the book on an empty lectern, and anyone can right-click it to read it (see
   [On a lectern](#on-a-lectern)).
@@ -89,8 +89,17 @@ count the book toward advancements (see [The book on the server](#the-book-on-th
 **3. The item:** a `BookItem`, with the book on the stack:
 
 ```java
-public static final DeferredItem<Item> DIARY = ITEMS.register("old_diary",
-        () -> new BookItem(new Item.Properties(), ResourceLocation.fromNamespaceAndPath("mymod", "old_diary")));
+public static final DeferredItem<BookItem> DIARY = ITEMS.registerItem("old_diary",
+        properties -> new BookItem(properties, Identifier.fromNamespaceAndPath("mymod", "old_diary")));
+```
+
+(On 1.21.1, `ITEMS.register("old_diary", () -> new BookItem(new Item.Properties(), ...))` with a `ResourceLocation`.)
+
+On 26.1.2 the item also needs a definition, `assets/mymod/items/old_diary.json`, or it shows as a missing model, with
+nothing in the log:
+
+```json
+{"model": {"type": "minecraft:model", "model": "mymod:item/old_diary"}}
 ```
 
 Right-click it and the book opens. One item can also stand for many books: register a plain
@@ -189,8 +198,8 @@ Your first widget. It does **everything**.
 ```
 ````
 
-**5. An item:** `new BookItem(new Item.Properties(), ResourceLocation.fromNamespaceAndPath("mymod", "guide"))`, or
-no code: `gottschbooks:book` with `"give_on_first_join": true` (see [No code needed](#no-code-needed)).
+**5. An item:** a `BookItem` for `mymod:guide`, registered as in [the lore book's](#quick-start-a-lore-book), or no
+code: `gottschbooks:book` with `"give_on_first_join": true` (see [No code needed](#no-code-needed)).
 
 A manual needs a server entry only to be given on first join, and then it should say `"track_reading": false` (see
 [Tips and gotchas](#tips-and-gotchas)).
@@ -364,12 +373,20 @@ If the item doesn't exist, the page shows `[item ns:id?]` in its place and the l
 
 An item reference (an illustration, a spotlight, an `icon`) may end with the item's data in `/give` syntax, for items
 that differ by more than their id: potions, enchanted books, dyed leather, player heads, a mod's item variants. On
-NeoForge 1.21.1 that's components in `[...]`; on Forge 1.20.1 it's NBT in `{...}`.
+NeoForge that's components in `[...]`; on Forge 1.20.1 it's NBT in `{...}`. Minecraft has changed how some components
+are written, so a book moved from 1.21.1 may need a few rewritten; `/gottschbooks check` finds them.
 
 ```markdown
-![Healing](item:minecraft:potion[potion_contents={potion:"minecraft:healing"}])     (NeoForge 1.21.1)
+![Healing](item:minecraft:potion[potion_contents={potion:"minecraft:healing"}])     (NeoForge)
 ![Healing](item:minecraft:potion{Potion:"minecraft:healing"})                       (Forge 1.20.1)
 ```
+
+NeoForge 26.1.2, then 1.21.1, then Forge 1.20.1:
+
+````markdown
+```spotlight minecraft:enchanted_book[stored_enchantments={"minecraft:mending":1}]
+```
+````
 
 ````markdown
 ```spotlight minecraft:enchanted_book[stored_enchantments={levels:{"minecraft:mending":1}}]
@@ -382,6 +399,7 @@ NeoForge 1.21.1 that's components in `[...]`; on Forge 1.20.1 it's NBT in `{...}
 ````
 
 ```markdown
+icon: minecraft:leather_chestplate[dyed_color=11546150]                             (NeoForge 26.1.2)
 icon: minecraft:leather_chestplate[dyed_color={rgb:11546150}]                       (NeoForge 1.21.1)
 icon: minecraft:leather_chestplate{display:{color:11546150}}                        (Forge 1.20.1)
 ```
@@ -683,10 +701,10 @@ like a written book: use it on an empty lectern. No tag is needed.
 
 **Your books are part of the game** (the item must exist): nest the library in your jar and require it.
 
-NeoForge 1.21.1 (ModDevGradle):
+NeoForge 26.1.2 (ModDevGradle; for 1.21.1, `gottschbooks-neoforge-1.21.1`):
 
 ```groovy
-jarJar(implementation("gottsch:gottschbooks-neoforge-1.21.1")) {
+jarJar(implementation("gottsch:gottschbooks-neoforge-26.1.2")) {
     version { strictly "[1.0,2.0)"; prefer "1.0.0" }
 }
 ```

@@ -20,10 +20,10 @@ package mod.gottsch.neo.gottschbooks.api;
 import mod.gottsch.neo.gottschbooks.api.client.GottschBooksClient;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -43,7 +43,7 @@ import java.util.Optional;
  */
 public class BookItem extends Item {
     @Nullable
-    private final ResourceLocation book;
+    private final Identifier book;
 
     /** an item whose stacks say which book they are (the {@code gottschbooks:book} component) */
     public BookItem(Properties properties) {
@@ -51,13 +51,13 @@ public class BookItem extends Item {
     }
 
     /** an item that is always {@code book}, unless a stack's component says otherwise */
-    public BookItem(Properties properties, @Nullable ResourceLocation book) {
+    public BookItem(Properties properties, @Nullable Identifier book) {
         super(properties.stacksTo(1));
         this.book = book;
     }
 
     /** which book {@code stack} is: its {@code gottschbooks:book} component, else the item's own book */
-    public Optional<ResourceLocation> bookId(ItemStack stack) {
+    public Optional<Identifier> bookId(ItemStack stack) {
         return Books.getId(stack).or(() -> Optional.ofNullable(book));
     }
 
@@ -68,7 +68,7 @@ public class BookItem extends Item {
      */
     @Override
     public Component getName(ItemStack stack) {
-        Optional<ResourceLocation> id = bookId(stack);
+        Optional<Identifier> id = bookId(stack);
         if (id.isPresent()) {
             String key = nameKey(id.get());
             // the server's language only has vanilla's English, so this names books on clients (where names show)
@@ -80,16 +80,16 @@ public class BookItem extends Item {
     }
 
     /** {@code book.<namespace>.<path>}: the lang key that names book {@code id} */
-    public static String nameKey(ResourceLocation id) {
+    public static String nameKey(Identifier id) {
         return "book." + id.getNamespace() + "." + id.getPath().replace('/', '.');
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        Optional<ResourceLocation> id = bookId(stack);
+        Optional<Identifier> id = bookId(stack);
         if (id.isEmpty()) {
-            return InteractionResultHolder.pass(stack);
+            return InteractionResult.PASS;
         }
         if (level.isClientSide()) {
             // only the client has a screen; this branch never runs on a dedicated server, so the class never loads there
@@ -97,6 +97,6 @@ public class BookItem extends Item {
         } else if (player instanceof ServerPlayer serverPlayer && Books.getDef(id.get(), level.registryAccess()).filter(BookDef::tracked).isPresent()) {
             Books.markRead(serverPlayer, id.get());
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 }

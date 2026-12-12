@@ -29,7 +29,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientAdvancements;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
@@ -69,16 +69,16 @@ public final class UnlockToasts {
 
     // the locked entries of every manual, and what they were found in; found again when either changes
     private static List<Unlocks.Lock> locks = List.of();
-    private static Map<ResourceLocation, Manual> manuals = Map.of();
+    private static Map<Identifier, Manual> manuals = Map.of();
     @Nullable
-    private static Map<ResourceLocation, LoadedBook> lockedBooks;
+    private static Map<Identifier, LoadedBook> lockedBooks;
     @Nullable
     private static String lockedLocale;
 
     /** the connection's advancements being watched, and which locking advancements were done at the last tick */
     @Nullable
     private static ClientAdvancements watching;
-    private static Set<ResourceLocation> done = Set.of();
+    private static Set<Identifier> done = Set.of();
 
     /** the toasts shown that may still be on screen, oldest (topmost) first */
     private static final List<UnlockToast> toasts = new ArrayList<>();
@@ -105,14 +105,14 @@ public final class UnlockToasts {
             done = done();
             return;
         }
-        Set<ResourceLocation> now = done();
-        Set<ResourceLocation> newly = Unlocks.newlyDone(done, now);
+        Set<Identifier> now = done();
+        Set<Identifier> newly = Unlocks.newlyDone(done, now);
         done = now;
         toasts.removeIf(UnlockToast::gone);
         if (found || newly.isEmpty() || !ClientConfig.UNLOCK_TOASTS.get()) {
             return;
         }
-        Map<ResourceLocation, ItemStack> carried = carried(minecraft.player.getInventory());
+        Map<Identifier, ItemStack> carried = carried(minecraft.player.getInventory());
         Unlocks.unlocked(locks, newly, book -> carried.containsKey(book) || ItemLookup.lookup(book).equals(ItemLookup.ALWAYS))
                 .forEach((book, entries) -> show(minecraft, book, entries, carried.get(book)));
     }
@@ -124,7 +124,7 @@ public final class UnlockToasts {
         KeyMapping key = ItemLookup.KEY;
         if (event.getAction() != GLFW.GLFW_PRESS || minecraft.screen != null || minecraft.player == null
                 || toasts.isEmpty() || key.isUnbound()
-                || !key.getKey().equals(InputConstants.getKey(event.getKey(), event.getScanCode()))
+                || !key.getKey().equals(InputConstants.getKey(event.getKeyEvent()))
                 || !key.getKeyModifier().isActive(KeyConflictContext.IN_GAME)) {
             return;
         }
@@ -134,7 +134,7 @@ public final class UnlockToasts {
         });
     }
 
-    private static void show(Minecraft minecraft, ResourceLocation book, List<String> entries, @Nullable ItemStack carried) {
+    private static void show(Minecraft minecraft, Identifier book, List<String> entries, @Nullable ItemStack carried) {
         Manual manual = manuals.get(book);
         Optional<Manual.Entry> first = manual == null ? Optional.empty()
                 : manual.allEntries().stream().filter(entry -> entry.id().equals(entries.get(0))).findFirst();
@@ -148,11 +148,11 @@ public final class UnlockToasts {
         UnlockToast toast = new UnlockToast(book, first.get().id(), icon(book, carried),
                 Component.translatable("gottschbooks.unlock.toast.title", manual.title()), detail, hint);
         toasts.add(toast);
-        minecraft.getToasts().addToast(toast);
+        minecraft.getToastManager().addToast(toast);
     }
 
     /** the book as the player carries it, else book.md's {@code icon}, else a Gottsch Books book */
-    private static ItemStack icon(ResourceLocation book, @Nullable ItemStack carried) {
+    private static ItemStack icon(Identifier book, @Nullable ItemStack carried) {
         if (carried != null) {
             return carried.copyWithCount(1);
         }
@@ -161,31 +161,31 @@ public final class UnlockToasts {
     }
 
     /** the books in {@code inventory}, each with the first stack that is it */
-    private static Map<ResourceLocation, ItemStack> carried(Inventory inventory) {
-        Map<ResourceLocation, ItemStack> books = new HashMap<>();
+    private static Map<Identifier, ItemStack> carried(Inventory inventory) {
+        Map<Identifier, ItemStack> books = new HashMap<>();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);
-            Optional<ResourceLocation> id = stack.getItem() instanceof BookItem item ? item.bookId(stack) : Books.getId(stack);
+            Optional<Identifier> id = stack.getItem() instanceof BookItem item ? item.bookId(stack) : Books.getId(stack);
             id.ifPresent(book -> books.putIfAbsent(book, stack));
         }
         return books;
     }
 
     /** which of the locking advancements the player has */
-    private static Set<ResourceLocation> done() {
+    private static Set<Identifier> done() {
         return locks.stream().map(Unlocks.Lock::advancement).filter(Locks::has).collect(Collectors.toSet());
     }
 
     /** finds every manual's locked entries again when the books or the language changed; true when it did */
     private static boolean findLocks(String locale) {
-        Map<ResourceLocation, LoadedBook> books = BookLoader.all();
+        Map<Identifier, LoadedBook> books = BookLoader.all();
         if (books == lockedBooks && locale.equals(lockedLocale)) {
             return false;
         }
         lockedBooks = books;
         lockedLocale = locale;
         List<Unlocks.Lock> found = new ArrayList<>();
-        Map<ResourceLocation, Manual> byBook = new HashMap<>();
+        Map<Identifier, Manual> byBook = new HashMap<>();
         books.values().stream().filter(LoadedBook::isManual).sorted(Comparator.comparing(book -> book.id().toString()))
                 .forEach(book -> {
                     Manual manual = Manual.of(book, locale);

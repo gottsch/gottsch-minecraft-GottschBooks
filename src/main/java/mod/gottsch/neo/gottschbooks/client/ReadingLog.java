@@ -25,7 +25,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import mod.gottsch.neo.gottschbooks.GottschBooks;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
@@ -64,38 +64,38 @@ public final class ReadingLog {
 
     /** each book's opened entries, and its bookmarks; loaded on first use */
     @Nullable
-    private static Map<ResourceLocation, Set<String>> opened;
-    private static final Map<ResourceLocation, List<Bookmark>> bookmarks = new HashMap<>();
+    private static Map<Identifier, Set<String>> opened;
+    private static final Map<Identifier, List<Bookmark>> bookmarks = new HashMap<>();
 
     private ReadingLog() {}
 
     /** whether the player has opened {@code entry} of {@code book} */
-    public static boolean isOpened(ResourceLocation book, String entry) {
+    public static boolean isOpened(Identifier book, String entry) {
         return opened().getOrDefault(book, Set.of()).contains(entry);
     }
 
     /** records that the player opened {@code entry} of {@code book} */
-    public static void open(ResourceLocation book, String entry) {
+    public static void open(Identifier book, String entry) {
         if (opened().computeIfAbsent(book, k -> new TreeSet<>()).add(entry)) {
             save();
         }
     }
 
     /** records every one of {@code entries} as opened: "mark all read" */
-    public static void openAll(ResourceLocation book, Collection<String> entries) {
+    public static void openAll(Identifier book, Collection<String> entries) {
         if (opened().computeIfAbsent(book, k -> new TreeSet<>()).addAll(entries)) {
             save();
         }
     }
 
     /** the book's bookmarks, oldest first */
-    public static List<Bookmark> bookmarks(ResourceLocation book) {
+    public static List<Bookmark> bookmarks(Identifier book) {
         opened();
         return List.copyOf(bookmarks.getOrDefault(book, List.of()));
     }
 
     /** adds a bookmark, unless the book already has {@link #MAX_BOOKMARKS} */
-    public static boolean addBookmark(ResourceLocation book, Bookmark bookmark) {
+    public static boolean addBookmark(Identifier book, Bookmark bookmark) {
         opened();
         List<Bookmark> marks = bookmarks.computeIfAbsent(book, k -> new ArrayList<>());
         if (marks.size() >= MAX_BOOKMARKS) {
@@ -106,7 +106,7 @@ public final class ReadingLog {
         return true;
     }
 
-    public static void removeBookmark(ResourceLocation book, Bookmark bookmark) {
+    public static void removeBookmark(Identifier book, Bookmark bookmark) {
         opened();
         if (bookmarks.getOrDefault(book, new ArrayList<>()).remove(bookmark)) {
             save();
@@ -117,15 +117,15 @@ public final class ReadingLog {
         return Minecraft.getInstance().gameDirectory.toPath().resolve(FILE);
     }
 
-    private static Map<ResourceLocation, Set<String>> opened() {
+    private static Map<Identifier, Set<String>> opened() {
         if (opened == null) {
             opened = load(file());
         }
         return opened;
     }
 
-    private static Map<ResourceLocation, Set<String>> load(Path file) {
-        Map<ResourceLocation, Set<String>> loaded = new HashMap<>();
+    private static Map<Identifier, Set<String>> load(Path file) {
+        Map<Identifier, Set<String>> loaded = new HashMap<>();
         if (!Files.exists(file)) {
             return loaded;
         }
@@ -133,7 +133,7 @@ public final class ReadingLog {
             JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
             JsonObject books = root.has(OPENED) ? root.getAsJsonObject(OPENED) : new JsonObject();
             for (Map.Entry<String, JsonElement> book : books.entrySet()) {
-                ResourceLocation id = ResourceLocation.tryParse(book.getKey());
+                Identifier id = Identifier.tryParse(book.getKey());
                 if (id != null && book.getValue().isJsonArray()) {
                     Set<String> entries = new TreeSet<>();
                     book.getValue().getAsJsonArray().forEach(entry -> entries.add(entry.getAsString()));
@@ -142,7 +142,7 @@ public final class ReadingLog {
             }
             JsonObject marked = root.has(BOOKMARKS) ? root.getAsJsonObject(BOOKMARKS) : new JsonObject();
             for (Map.Entry<String, JsonElement> book : marked.entrySet()) {
-                ResourceLocation id = ResourceLocation.tryParse(book.getKey());
+                Identifier id = Identifier.tryParse(book.getKey());
                 if (id != null && book.getValue().isJsonArray()) {
                     List<Bookmark> marks = new ArrayList<>();
                     for (JsonElement element : book.getValue().getAsJsonArray()) {

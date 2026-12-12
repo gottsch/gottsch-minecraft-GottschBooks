@@ -26,19 +26,24 @@ import mod.gottsch.neo.gottschbooks.core.text.Inline;
 import mod.gottsch.neo.gottschbooks.core.text.LoreText;
 import mod.gottsch.neo.gottschbooks.core.text.TextSearch;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.font.glyphs.BakedGlyph;
+import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.PageButton;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
@@ -115,14 +120,14 @@ public class BookScreen extends Screen {
     private static final int SEARCH_BOX_H = 14, SEARCH_INSET_X = 4, SEARCH_INSET_Y = 3;
 
     /** where each book was left, for this game session: a lore book's section, a manual's entry and section */
-    private static final Map<ResourceLocation, Place> LAST_PLACE = new HashMap<>();
+    private static final Map<Identifier, Place> LAST_PLACE = new HashMap<>();
 
     /** an entry (null for a manual's contents) and the section within it */
     private record Place(@Nullable String entry, int section) {}
 
-    private final ResourceLocation bookId;
+    private final Identifier bookId;
     private final ItemStack icon;
-    private final ResourceLocation cover, page, ornament;
+    private final Identifier cover, page, ornament;
     /** book.md's {@code pages:} */
     private final Optional<String> bookPages;
     // lore book
@@ -230,7 +235,7 @@ public class BookScreen extends Screen {
         }
     }
 
-    private record ImageView(ResourceLocation texture, int texW, int texH, int w, int h) {}
+    private record ImageView(Identifier texture, int texW, int texH, int w, int h) {}
 
     private record ItemHit(int x, int y, int size, ItemStack item) {
         boolean contains(double mx, double my) {
@@ -275,7 +280,7 @@ public class BookScreen extends Screen {
         this.chapters = lore.chapters().stream().map(c -> new LoreText.Chapter(c.name(), c.anchor(), c.title(), c.block() - shift)).toList();
         this.pendingChapter = target.orElse(null);
         this.manual = null;
-        ResourceLocation skin = book.skin();
+        Identifier skin = book.skin();
         this.cover = art(skin, "cover");
         this.page = art(skin, "page");
         this.ornament = art(skin, "ornament");
@@ -291,7 +296,7 @@ public class BookScreen extends Screen {
         this.loreBlocks = List.of();
         this.chapters = List.of();
         this.manual = manual;
-        ResourceLocation skin = book.skin();
+        Identifier skin = book.skin();
         this.cover = art(skin, "cover");
         this.page = art(skin, "page");
         this.ornament = art(skin, "ornament");
@@ -325,7 +330,7 @@ public class BookScreen extends Screen {
         return title.orElseGet(() -> Component.literal(book.id().toString()));
     }
 
-    private static ResourceLocation art(ResourceLocation skin, String name) {
+    private static Identifier art(Identifier skin, String name) {
         return skin.withSuffix("/" + name + ".png");
     }
 
@@ -653,10 +658,14 @@ public class BookScreen extends Screen {
         // a default glyph's box: from the top of a capital (0) to the bottom of a descender (8)
         float[] reach = {0F, 8F};
         seq.accept((index, style, codepoint) -> {
-            if (!style.getFont().equals(Style.DEFAULT_FONT)) {
-                BakedGlyph glyph = font.getFontSet(style.getFont()).getGlyph(codepoint);
-                reach[0] = Math.min(reach[0], glyph.up);
-                reach[1] = Math.max(reach[1], glyph.down);
+            if (!style.getFont().equals(FontDescription.DEFAULT)) {
+                // the glyph as it would draw at 0, without bold or a shadow; null for one with nothing to draw
+                TextRenderable glyph = font.getGlyphSource(style.getFont()).getGlyph(codepoint)
+                        .createGlyph(0F, 0F, INK, 0, Style.EMPTY, 0F, 0F);
+                if (glyph != null) {
+                    reach[0] = Math.min(reach[0], glyph.top());
+                    reach[1] = Math.max(reach[1], glyph.bottom());
+                }
             }
             return true;
         });
@@ -726,7 +735,7 @@ public class BookScreen extends Screen {
         if (unread > 0) {
             Component markRead = Component.translatable("gottschbooks.book.mark_read").withStyle(style -> style
                     .withColor(LINK & 0xFFFFFF).withUnderlined(true)
-                    .withClickEvent(new ClickEvent(ClickEvent.Action.CHANGE_PAGE, MARK_READ)));
+                    .withClickEvent(MARK_READ));
             flow.text(Component.translatable("gottschbooks.book.new", unread).append("  ").append(markRead), NOTE, null);
             flow.textBefore = true;
         }
@@ -870,25 +879,24 @@ public class BookScreen extends Screen {
             Line row = row(flow, result.entry());
             result.snippet().ifPresent(snippet -> {
                 row.keep = LINE_H;
-                ClickEvent open = new ClickEvent(ClickEvent.Action.CHANGE_PAGE, Inline.ENTRY_LINK + result.entry().id());
+                ClickEvent open = Inline.entryLink(result.entry().id());
                 flow.text(snippet.copy().withStyle(style -> style.withClickEvent(open)), NOTE, null);
             });
         }
     }
 
     private Optional<RecipeView> recipe(String argument) {
-        ResourceLocation id = ResourceLocation.tryParse(argument);
+        Identifier id = Identifier.tryParse(argument);
         if (id == null || minecraft.level == null) {
             return Optional.empty();
         }
-        return minecraft.level.getRecipeManager().byKey(id)
-                .flatMap(holder -> RecipeView.of(holder.value(), minecraft.level.registryAccess()));
+        return Recipes.get(id).flatMap(recipe -> RecipeView.of(recipe, minecraft.level));
     }
 
     /** {@code ns:textures/....png [width height]}; the size is the texture's, 256x256 when not given */
     private Optional<ImageView> image(String argument) {
         String[] parts = argument.strip().split("\\s+");
-        ResourceLocation texture = ResourceLocation.tryParse(parts[0]);
+        Identifier texture = Identifier.tryParse(parts[0]);
         if (texture == null || minecraft.getResourceManager().getResource(texture).isEmpty()) {
             return Optional.empty();
         }
@@ -909,7 +917,7 @@ public class BookScreen extends Screen {
         if (minecraft.level == null) {
             return Optional.empty();
         }
-        return EntityType.byString(argument.strip()).map(type -> type.create(minecraft.level))
+        return EntityType.byString(argument.strip()).map(type -> type.create(minecraft.level, EntitySpawnReason.LOAD))
                 .filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast);
     }
 
@@ -1222,26 +1230,25 @@ public class BookScreen extends Screen {
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 1.0F));
     }
 
-    @Override
-    public boolean handleComponentClicked(@Nullable Style style) {
-        if (style != null && style.getClickEvent() != null && style.getClickEvent().getAction() == ClickEvent.Action.CHANGE_PAGE
-                && style.getClickEvent().getValue().equals(MARK_READ) && isManual()) {
+    /** a click on a link: the book's own, else as the game handles it (a web page asks first) */
+    private void clicked(ClickEvent click) {
+        Optional<String> target = Inline.entryTarget(click);
+        if (target.isPresent()) {
+            go(target.get());
+        } else if (!click.equals(MARK_READ)) {
+            defaultHandleGameClickEvent(click, minecraft, this);
+        } else if (isManual()) {
             ReadingLog.openAll(bookId, unread().stream().map(Manual.Entry::id).toList());
             paginate();
             view = Math.min(view, lastView());
             updateButtons();
-            return true;
         }
-        if (style != null && style.getClickEvent() != null && style.getClickEvent().getAction() == ClickEvent.Action.CHANGE_PAGE
-                && style.getClickEvent().getValue().startsWith(Inline.ENTRY_LINK)) {
-            go(style.getClickEvent().getValue().substring(Inline.ENTRY_LINK.length()));
-            return true;
-        }
-        return super.handleComponentClicked(style);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x(), mouseY = event.y();
+        int button = event.button();
         for (TabHit tab : tabHits) {
             if (tab.contains(mouseX, mouseY)) {
                 if (button == 0) {
@@ -1266,11 +1273,12 @@ public class BookScreen extends Screen {
                 }
             }
             Style style = styleAt(mouseX, mouseY);
-            if (style != null && style.getClickEvent() != null && handleComponentClicked(style)) {
+            if (style != null && style.getClickEvent() != null) {
+                clicked(style.getClickEvent());
                 return true;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     /** the text style under the mouse, for links */
@@ -1278,14 +1286,30 @@ public class BookScreen extends Screen {
     private Style styleAt(double mouseX, double mouseY) {
         for (TextHit hit : textHits) {
             if (mouseY >= hit.y() && mouseY < hit.y() + LINE_H - 1 && mouseX >= hit.x()) {
-                return font.getSplitter().componentStyleAtWidth(hit.text(), (int) mouseX - hit.x());
+                return styleAt(hit.text(), (int) mouseX - hit.x());
             }
         }
         return null;
     }
 
+    /** the style of the character {@code x} into {@code text}; null past its end */
+    @Nullable
+    private Style styleAt(FormattedCharSequence text, float x) {
+        float[] left = {x};
+        Style[] found = {null};
+        text.accept((index, style, codepoint) -> {
+            left[0] -= font.getSplitter().stringWidth(FormattedCharSequence.codepoint(codepoint, style));
+            if (left[0] < 0) {
+                found[0] = style;
+            }
+            return found[0] == null;
+        });
+        return found[0];
+    }
+
     @Override
-    public boolean keyPressed(int key, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        int key = event.key();
         // while typing a search, keys are text (Enter opens the first entry found); Escape still closes the book
         if (searchBox != null && searchBox.visible && getFocused() == searchBox && key != GLFW.GLFW_KEY_ESCAPE) {
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
@@ -1293,28 +1317,28 @@ public class BookScreen extends Screen {
                     go(results.getFirst().entry().id());
                 }
             } else {
-                searchBox.keyPressed(key, scanCode, modifiers);
+                searchBox.keyPressed(event);
             }
             return true;
         }
-        if (key == GLFW.GLFW_KEY_D && hasControlDown() && bookmarkEntry() != null) {
+        if (key == GLFW.GLFW_KEY_D && event.hasControlDownWithQuirk() && bookmarkEntry() != null) {
             toggleBookmark();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_F && hasControlDown() && isManual()) {
+        if (key == GLFW.GLFW_KEY_F && event.hasControlDownWithQuirk() && isManual()) {
             openSearch();
             return true;
         }
-        // through the buttons, for their page-turn sound; a hidden button means there's no page that way
+        // a hidden button means there's no page that way
         if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_PAGE_UP) {
             if (back.visible) {
-                back.onPress();
+                turn(-1);
             }
             return true;
         }
         if (key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_PAGE_DOWN) {
             if (forward.visible) {
-                forward.onPress();
+                turn(1);
             }
             return true;
         }
@@ -1322,17 +1346,17 @@ public class BookScreen extends Screen {
             goBack();
             return true;
         }
-        return super.keyPressed(key, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (scrollY > 0 && back.visible) {
-            back.onPress();
+            turn(-1);
             return true;
         }
         if (scrollY < 0 && forward.visible) {
-            forward.onPress();
+            turn(1);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -1355,8 +1379,9 @@ public class BookScreen extends Screen {
 
     // ---- drawing ----
 
-    /** the click value of the contents' "mark all read" link */
-    private static final String MARK_READ = "\u0000mark_read";
+    /** the click of the contents' "mark all read" link */
+    private static final ClickEvent MARK_READ =
+            new ClickEvent.Custom(Identifier.fromNamespaceAndPath(GottschBooks.MOD_ID, "mark_read"), Optional.empty());
     private static final String NAV_BOOKMARK = "\u0000bookmark";
     /** the ribbons' colours, in turn, and their size: how far one sticks out, tucked under the cover, and apart */
     private static final int[] RIBBONS = {0xFFB03A2E, 0xFF2E6DB0, 0xFF3A8A3A, 0xFFC08A1E, 0xFF7A3AA0, 0xFF2E9A9A};
@@ -1365,8 +1390,8 @@ public class BookScreen extends Screen {
 
     /** the book is drawn as the background, so the page buttons sit on top of it */
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(g, mouseX, mouseY, partialTick);
         itemHits.clear();
         linkHits.clear();
         textHits.clear();
@@ -1389,14 +1414,14 @@ public class BookScreen extends Screen {
                 int p = shown.first() + i;
                 drawPage(g, pages.get(p).lines(), x + PAGE_PAD, y + PAGE_PAD, mouseX, mouseY);
                 String number = String.valueOf(p + 1);
-                g.drawString(font, number, x + (w - font.width(number)) / 2, y + pageH - 12, NOTE, false);
+                g.text(font, number, x + (w - font.width(number)) / 2, y + pageH - 12, NOTE, false);
             }
         }
         drawNav(g, mouseX, mouseY);
     }
 
     /** each bookmark as a ribbon out of the book's right edge; the one for the pages showing sticks out further */
-    private void drawRibbons(GuiGraphics g, int mouseX, int mouseY) {
+    private void drawRibbons(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         tabHits.clear();
         List<ReadingLog.Bookmark> marks = ReadingLog.bookmarks(bookId);
         Optional<ReadingLog.Bookmark> here = bookmarkHere();
@@ -1429,7 +1454,7 @@ public class BookScreen extends Screen {
      * Back and Bookmark on the left, Search (a manual's) and Contents (a manual's, or a lore book's chapter list) on
      * the right, above the book
      */
-    private void drawNav(GuiGraphics g, int mouseX, int mouseY) {
+    private void drawNav(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int y = bookY - LINE_H;
         int left = bookX + 4;
         if (!history.isEmpty()) {
@@ -1466,20 +1491,20 @@ public class BookScreen extends Screen {
         }
     }
 
-    private void navLabel(GuiGraphics g, Component label, int x, int y, String target, int mouseX, int mouseY) {
+    private void navLabel(GuiGraphicsExtractor g, Component label, int x, int y, String target, int mouseX, int mouseY) {
         LinkHit hit = new LinkHit(x - 2, y - 1, font.width(label) + 4, LINE_H, target);
         linkHits.add(hit);
         boolean hover = hit.contains(mouseX, mouseY);
-        g.drawString(font, hover ? label.copy().withStyle(ChatFormatting.UNDERLINE) : label, x, y, hover ? 0xFFFFFFA0 : 0xFFFFFFFF, true);
+        g.text(font, hover ? label.copy().withStyle(ChatFormatting.UNDERLINE) : label, x, y, hover ? 0xFFFFFFA0 : 0xFFFFFFFF, true);
     }
 
-    private void drawPage(GuiGraphics g, List<Line> lines, int x, int y, int mouseX, int mouseY) {
+    private void drawPage(GuiGraphicsExtractor g, List<Line> lines, int x, int y, int mouseX, int mouseY) {
         for (Line line : lines) {
             switch (line.kind) {
                 case TEXT -> {
                     int ty = y + line.lift;
                     if (line.bullet != null) {
-                        g.drawString(font, line.bullet, x, ty, line.color, false);
+                        g.text(font, line.bullet, x, ty, line.color, false);
                     }
                     drawText(g, line.text, x + line.indent, ty, line.color);
                     textHits.add(new TextHit(x + line.indent, ty, line.text));
@@ -1490,7 +1515,7 @@ public class BookScreen extends Screen {
                         g.fill(x, y + line.height - 2, x + textW, y + line.height - 1, NOTE & 0x60FFFFFF);
                     }
                 }
-                case ORNAMENT -> g.blit(ornament, x + (textW - ORNAMENT_W) / 2, y + (ORNAMENT_SLOT - ORNAMENT_H) / 2,
+                case ORNAMENT -> g.blit(RenderPipelines.GUI_TEXTURED, ornament, x + (textW - ORNAMENT_W) / 2, y + (ORNAMENT_SLOT - ORNAMENT_H) / 2,
                         0, 0, ORNAMENT_W, ORNAMENT_H, ORNAMENT_W, ORNAMENT_H);
                 case TITLE -> drawTitle(g, x, y);
                 case ENTRY_TITLE -> drawEntryTitle(g, line, x, y);
@@ -1505,7 +1530,7 @@ public class BookScreen extends Screen {
                 case SEARCH_BOX -> {
                     // the search box's frame: a faint shade with an ink outline, like a recipe's slots
                     g.fill(x, y, x + textW, y + SEARCH_BOX_H, 0x18000000);
-                    g.renderOutline(x, y, textW, SEARCH_BOX_H, NOTE & 0x80FFFFFF);
+                    g.outline(x, y, textW, SEARCH_BOX_H, NOTE & 0x80FFFFFF);
                 }
                 case BLANK, BREAK -> { }
             }
@@ -1518,14 +1543,14 @@ public class BookScreen extends Screen {
      * scaled up, closes the one-pixel gaps in letters such as m and w. This doubles it half a glyph pixel to the right
      * instead (at least one screen pixel), so the letters thicken and their gaps stay open.
      */
-    private void drawHeading(GuiGraphics g, Line line, int x, int y) {
-        g.pose().pushPose();
-        g.pose().translate(x, y, 0);
-        g.pose().scale(line.scale, line.scale, 1F);
-        g.drawString(font, line.text, 0, 0, INK, false);
-        g.pose().translate(boldOffset(line.scale), 0, 0);
-        g.drawString(font, line.text, 0, 0, INK, false);
-        g.pose().popPose();
+    private void drawHeading(GuiGraphicsExtractor g, Line line, int x, int y) {
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(line.scale, line.scale);
+        g.text(font, line.text, 0, 0, INK, false);
+        g.pose().translate(boldOffset(line.scale), 0);
+        g.text(font, line.text, 0, 0, INK, false);
+        g.pose().popMatrix();
     }
 
     /** half a glyph pixel, kept to whole screen pixels and at least one, in glyph pixels, for text drawn at {@code scale} */
@@ -1541,85 +1566,85 @@ public class BookScreen extends Screen {
      * puts it, bold's wider spacing included, so wrapping and link positions are unchanged. A line with no bold is
      * drawn in one go.
      */
-    private void drawText(GuiGraphics g, FormattedCharSequence text, int x, int y, int color) {
+    private void drawText(GuiGraphicsExtractor g, FormattedCharSequence text, int x, int y, int color) {
         boolean[] bold = {false};
         text.accept((index, style, codepoint) -> {
             bold[0] |= style.isBold();
             return !bold[0];
         });
         if (!bold[0]) {
-            g.drawString(font, text, x, y, color, false);
+            g.text(font, text, x, y, color, false);
             return;
         }
         float offset = boldOffset(1F);
         float[] at = {x};
         text.accept((index, style, codepoint) -> {
             FormattedCharSequence glyph = FormattedCharSequence.codepoint(codepoint, style.withBold(false));
-            g.pose().pushPose();
-            g.pose().translate(at[0], y, 0);
-            g.drawString(font, glyph, 0, 0, color, false);
+            g.pose().pushMatrix();
+            g.pose().translate(at[0], y);
+            g.text(font, glyph, 0, 0, color, false);
             if (style.isBold()) {
-                g.pose().translate(offset, 0, 0);
-                g.drawString(font, glyph, 0, 0, color, false);
+                g.pose().translate(offset, 0);
+                g.text(font, glyph, 0, 0, color, false);
             }
-            g.pose().popPose();
+            g.pose().popMatrix();
             at[0] += font.getSplitter().stringWidth(FormattedCharSequence.codepoint(codepoint, style));
             return true;
         });
     }
 
-    private void drawTitle(GuiGraphics g, int x, int y) {
-        g.pose().pushPose();
-        g.pose().translate(x + textW / 2F - 16, y, 0);
-        g.pose().scale(2F, 2F, 1F);
-        g.renderItem(icon, 0, 0);
-        g.pose().popPose();
+    private void drawTitle(GuiGraphicsExtractor g, int x, int y) {
+        g.pose().pushMatrix();
+        g.pose().translate(x + textW / 2F - 16, y);
+        g.pose().scale(2F, 2F);
+        g.item(icon, 0, 0);
+        g.pose().popMatrix();
         y += 36;
 
-        g.pose().pushPose();
-        g.pose().translate(x + textW / 2F, y, 0);
-        g.pose().scale(TITLE_SCALE, TITLE_SCALE, 1F);
+        g.pose().pushMatrix();
+        g.pose().translate(x + textW / 2F, y);
+        g.pose().scale(TITLE_SCALE, TITLE_SCALE);
         int titleW = (int) (textW / TITLE_SCALE);
         int row = 0;
         for (FormattedCharSequence seq : font.split(title, titleW)) {
-            g.drawString(font, seq, -font.width(seq) / 2, row * LINE_H, INK, false);
+            g.text(font, seq, -font.width(seq) / 2, row * LINE_H, INK, false);
             row++;
         }
-        g.pose().popPose();
+        g.pose().popMatrix();
         y += Math.round(row * LINE_H * TITLE_SCALE);
 
         int by = y;
         author.ifPresent(name -> {
             Component line = Component.translatable("gottschbooks.book.author", name).withStyle(Style.EMPTY.withItalic(true));
-            g.drawString(font, line, x + (textW - font.width(line)) / 2, by, NOTE, false);
+            g.text(font, line, x + (textW - font.width(line)) / 2, by, NOTE, false);
         });
     }
 
     /** an entry's name, larger, after its icon */
-    private void drawEntryTitle(GuiGraphics g, Line line, int x, int y) {
+    private void drawEntryTitle(GuiGraphicsExtractor g, Line line, int x, int y) {
         int textX = x;
         if (!line.item.isEmpty()) {
-            g.renderItem(line.item, x, y);
+            g.item(line.item, x, y);
             itemHits.add(new ItemHit(x, y, 16, line.item));
             textX += 20;
         }
-        g.pose().pushPose();
-        g.pose().translate(textX, y + 2, 0);
-        g.pose().scale(TITLE_SCALE, TITLE_SCALE, 1F);
+        g.pose().pushMatrix();
+        g.pose().translate(textX, y + 2);
+        g.pose().scale(TITLE_SCALE, TITLE_SCALE);
         int row = 0;
         for (FormattedCharSequence seq : font.split(line.label, (int) ((textW - (textX - x)) / TITLE_SCALE))) {
-            g.drawString(font, seq, 0, row * LINE_H, INK, false);
+            g.text(font, seq, 0, row * LINE_H, INK, false);
             row++;
         }
-        g.pose().popPose();
+        g.pose().popMatrix();
         g.fill(x, y + line.height - 4, x + textW, y + line.height - 3, NOTE & 0x80FFFFFF);
     }
 
     /** a category heading (bold) or an entry row (a link) on the contents */
-    private void drawRow(GuiGraphics g, Line line, int x, int y, boolean heading, int mouseX, int mouseY) {
+    private void drawRow(GuiGraphicsExtractor g, Line line, int x, int y, boolean heading, int mouseX, int mouseY) {
         int textX = x;
         if (!line.item.isEmpty()) {
-            g.renderItem(line.item, x, y + 1);
+            g.item(line.item, x, y + 1);
             textX += 20;
         }
         Component label = line.label;
@@ -1646,33 +1671,33 @@ public class BookScreen extends Screen {
         }
     }
 
-    private void drawIllustration(GuiGraphics g, Line line, int x, int y) {
+    private void drawIllustration(GuiGraphicsExtractor g, Line line, int x, int y) {
         int ix = x + (textW - illustrationSize) / 2;
         int iy = y + 6;
-        g.pose().pushPose();
-        g.pose().translate(ix, iy, 0);
-        g.pose().scale(illustrationScale, illustrationScale, 1F);
-        g.renderItem(line.item, 0, 0);
-        g.pose().popPose();
+        g.pose().pushMatrix();
+        g.pose().translate(ix, iy);
+        g.pose().scale(illustrationScale, illustrationScale);
+        g.item(line.item, 0, 0);
+        g.pose().popMatrix();
         itemHits.add(new ItemHit(ix, iy, illustrationSize, line.item));
         int cy = iy + illustrationSize + 3;
         for (FormattedCharSequence seq : font.split(line.label, textW)) {
-            g.drawString(font, seq, x + (textW - font.width(seq)) / 2, cy, NOTE, false);
+            g.text(font, seq, x + (textW - font.width(seq)) / 2, cy, NOTE, false);
             cy += LINE_H;
         }
     }
 
     /** a big item, centred in a frame */
-    private void drawSpotlight(GuiGraphics g, Line line, int x, int y) {
+    private void drawSpotlight(GuiGraphicsExtractor g, Line line, int x, int y) {
         int size = 32;
         int ix = x + (textW - size) / 2;
         int iy = y + 4;
         g.fill(ix - 3, iy - 3, ix + size + 3, iy + size + 3, SLOT);
-        g.pose().pushPose();
-        g.pose().translate(ix, iy, 0);
-        g.pose().scale(2F, 2F, 1F);
-        g.renderItem(line.item, 0, 0);
-        g.pose().popPose();
+        g.pose().pushMatrix();
+        g.pose().translate(ix, iy);
+        g.pose().scale(2F, 2F);
+        g.item(line.item, 0, 0);
+        g.pose().popMatrix();
         itemHits.add(new ItemHit(ix, iy, size, line.item));
     }
 
@@ -1680,7 +1705,7 @@ public class BookScreen extends Screen {
      * the input slots, the station under them, an arrow (with the note under it) and the result; ingredients that
      * accept several items cycle through them
      */
-    private void drawRecipe(GuiGraphics g, RecipeView recipe, int x, int y) {
+    private void drawRecipe(GuiGraphicsExtractor g, RecipeView recipe, int x, int y) {
         int columns = recipe.columns(), gridW = columns * ROW_H, gridH = recipe.rows() * ROW_H, total = gridW + 22 + ROW_H;
         int gx = x + (textW - total) / 2, gy = y + 4;
         long tick = System.currentTimeMillis() / 1000;
@@ -1690,27 +1715,27 @@ public class BookScreen extends Screen {
             ItemStack[] options = recipe.slots().get(cell);
             if (options != null && options.length > 0) {
                 ItemStack item = options[(int) (tick % options.length)];
-                g.renderItem(item, cx + 1, cy + 1);
+                g.item(item, cx + 1, cy + 1);
                 itemHits.add(new ItemHit(cx + 1, cy + 1, 16, item));
             }
         }
         if (!recipe.station().isEmpty()) {
             // under the inputs, where a furnace's fuel would go
             int sx = gx + (gridW - 16) / 2, sy = gy + gridH + 1;
-            g.renderItem(recipe.station(), sx, sy);
+            g.item(recipe.station(), sx, sy);
             itemHits.add(new ItemHit(sx, sy, 16, recipe.station()));
         }
         int middle = gy + (gridH - ROW_H) / 2;
         int ax = gx + gridW + 5, ay = middle + 4;
-        g.drawString(font, "→", ax, ay, INK, false);
+        g.text(font, "→", ax, ay, INK, false);
         if (recipe.note() != null) {
             int noteX = gx + gridW + 11 - font.width(recipe.note()) / 2;
-            g.drawString(font, recipe.note(), noteX, middle + ROW_H + 5, NOTE, false);
+            g.text(font, recipe.note(), noteX, middle + ROW_H + 5, NOTE, false);
         }
         int rx = gx + gridW + 22, ry = middle;
         g.fill(rx, ry, rx + ROW_H - 1, ry + ROW_H - 1, SLOT);
-        g.renderItem(recipe.result(), rx + 1, ry + 1);
-        g.renderItemDecorations(font, recipe.result(), rx + 1, ry + 1);
+        g.item(recipe.result(), rx + 1, ry + 1);
+        g.itemDecorations(font, recipe.result(), rx + 1, ry + 1);
         itemHits.add(new ItemHit(rx + 1, ry + 1, 16, recipe.result()));
     }
 
@@ -1718,7 +1743,7 @@ public class BookScreen extends Screen {
      * a table's header (bold, with a faint rule under it) or one of its rows (every other one faintly shaded); each cell
      * aligned in its column, its icons with their tooltips, its text with its links
      */
-    private void drawTableRow(GuiGraphics g, Line line, int x, int y) {
+    private void drawTableRow(GuiGraphicsExtractor g, Line line, int x, int y) {
         TableView table = line.table;
         boolean header = line.row < 0;
         TableView.Row row = header ? table.header() : table.rows().get(line.row);
@@ -1734,8 +1759,8 @@ public class BookScreen extends Screen {
             int top = y + TableView.ROW_PAD;
             int iconX = cell.beside() ? blockX : blockX + TableView.offset(align, cell.blockW() - cell.iconsW());
             for (ItemStack icon : cell.icons()) {
-                g.renderItem(icon, iconX, top);
-                g.renderItemDecorations(font, icon, iconX, top);
+                g.item(icon, iconX, top);
+                g.itemDecorations(font, icon, iconX, top);
                 itemHits.add(new ItemHit(iconX, top, TableView.ICON, icon));
                 iconX += TableView.ICON_STEP;
             }
@@ -1751,8 +1776,8 @@ public class BookScreen extends Screen {
         }
     }
 
-    private void drawImage(GuiGraphics g, ImageView image, int x, int y) {
-        g.blit(image.texture(), x + (textW - image.w()) / 2, y + 4, image.w(), image.h(), 0, 0, image.texW(), image.texH(),
+    private void drawImage(GuiGraphicsExtractor g, ImageView image, int x, int y) {
+        g.blit(RenderPipelines.GUI_TEXTURED, image.texture(), x + (textW - image.w()) / 2, y + 4, 0, 0, image.w(), image.h(), image.texW(), image.texH(),
                 image.texW(), image.texH());
     }
 
@@ -1760,7 +1785,7 @@ public class BookScreen extends Screen {
      * the mob, its model's height (or its width, if wider) filling the line at scale 1 and its lowest point 5 px above
      * the line's floor; the author's scale shrinks it further
      */
-    private void drawEntity(GuiGraphics g, Line line, int x, int y) {
+    private void drawEntity(GuiGraphicsExtractor g, Line line, int x, int y) {
         LivingEntity entity = line.entity;
         if (line.model == null) {
             line.model = ModelHeight.of(entity);
@@ -1778,8 +1803,8 @@ public class BookScreen extends Screen {
 
     /** the items' tooltips, over everything else */
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         for (TabHit tab : tabHits) {
             if (tab.contains(mouseX, mouseY)) {
                 ReadingLog.Bookmark mark = tab.mark();
@@ -1790,24 +1815,24 @@ public class BookScreen extends Screen {
                     lines.add(Component.literal(mark.text()).withStyle(ChatFormatting.GRAY));
                 }
                 lines.add(Component.translatable("gottschbooks.book.bookmark.remove").withStyle(ChatFormatting.DARK_GRAY));
-                g.renderComponentTooltip(font, lines, mouseX, mouseY);
+                g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
                 return;
             }
         }
         for (ItemHit hit : itemHits) {
             if (hit.contains(mouseX, mouseY)) {
-                g.renderTooltip(font, hit.item(), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, hit.item(), mouseX, mouseY);
                 return;
             }
         }
         Style style = styleAt(mouseX, mouseY);
-        if (style != null && style.getClickEvent() != null && style.getClickEvent().getAction() == ClickEvent.Action.OPEN_URL) {
-            g.renderTooltip(font, Component.literal(style.getClickEvent().getValue()), mouseX, mouseY);
+        if (style != null && style.getClickEvent() instanceof ClickEvent.OpenUrl url) {
+            g.setTooltipForNextFrame(font, Component.literal(url.uri().toString()), mouseX, mouseY);
         }
     }
 
     /** a darker band along the spine, so the two pages read as one bound book */
-    private void gutterShadow(GuiGraphics g, int x, int y, boolean left) {
+    private void gutterShadow(GuiGraphicsExtractor g, int x, int y, boolean left) {
         for (int i = 0; i < 6; i++) {
             int alpha = (6 - i) * 10;
             int col = left ? x + pageW - 1 - i : x + i;
@@ -1816,23 +1841,23 @@ public class BookScreen extends Screen {
     }
 
     /** draws a 32x32 texture as a nine-slice: corners as they are, edges and centre tiled (never stretched) */
-    private static void nineSlice(GuiGraphics g, ResourceLocation tex, int x, int y, int w, int h, int b) {
+    private static void nineSlice(GuiGraphicsExtractor g, Identifier tex, int x, int y, int w, int h, int b) {
         int inner = TEX - 2 * b;
         tile(g, tex, x + b, y + b, w - 2 * b, h - 2 * b, b, b, inner, inner);
         tile(g, tex, x + b, y, w - 2 * b, b, b, 0, inner, b);
         tile(g, tex, x + b, y + h - b, w - 2 * b, b, b, TEX - b, inner, b);
         tile(g, tex, x, y + b, b, h - 2 * b, 0, b, b, inner);
         tile(g, tex, x + w - b, y + b, b, h - 2 * b, TEX - b, b, b, inner);
-        g.blit(tex, x, y, 0, 0, b, b, TEX, TEX);
-        g.blit(tex, x + w - b, y, TEX - b, 0, b, b, TEX, TEX);
-        g.blit(tex, x, y + h - b, 0, TEX - b, b, b, TEX, TEX);
-        g.blit(tex, x + w - b, y + h - b, TEX - b, TEX - b, b, b, TEX, TEX);
+        g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0, 0, b, b, TEX, TEX);
+        g.blit(RenderPipelines.GUI_TEXTURED, tex, x + w - b, y, TEX - b, 0, b, b, TEX, TEX);
+        g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y + h - b, 0, TEX - b, b, b, TEX, TEX);
+        g.blit(RenderPipelines.GUI_TEXTURED, tex, x + w - b, y + h - b, TEX - b, TEX - b, b, b, TEX, TEX);
     }
 
-    private static void tile(GuiGraphics g, ResourceLocation tex, int x, int y, int w, int h, int u, int v, int uw, int vh) {
+    private static void tile(GuiGraphicsExtractor g, Identifier tex, int x, int y, int w, int h, int u, int v, int uw, int vh) {
         for (int dy = 0; dy < h; dy += vh) {
             for (int dx = 0; dx < w; dx += uw) {
-                g.blit(tex, x + dx, y + dy, u, v, Math.min(uw, w - dx), Math.min(vh, h - dy), TEX, TEX);
+                g.blit(RenderPipelines.GUI_TEXTURED, tex, x + dx, y + dy, u, v, Math.min(uw, w - dx), Math.min(vh, h - dy), TEX, TEX);
             }
         }
     }

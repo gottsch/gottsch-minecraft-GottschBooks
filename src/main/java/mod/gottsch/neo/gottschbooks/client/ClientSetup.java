@@ -18,10 +18,11 @@
 package mod.gottsch.neo.gottschbooks.client;
 
 import mod.gottsch.neo.gottschbooks.GottschBooks;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 
 /**
@@ -29,18 +30,19 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
  *
  * @author Mark Gottschling on 10/17/2026
  */
-@EventBusSubscriber(modid = GottschBooks.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = GottschBooks.MOD_ID, value = Dist.CLIENT)
 public final class ClientSetup {
 
     private ClientSetup() {}
 
     @SubscribeEvent
-    public static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener(new BookLoader());
+    public static void onRegisterReloadListeners(AddClientReloadListenersEvent event) {
+        event.addListener(Identifier.fromNamespaceAndPath(GottschBooks.MOD_ID, "books"), new BookLoader());
     }
 
     @SubscribeEvent
     public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
+        event.registerCategory(ItemLookup.KEYS);
         event.register(ItemLookup.KEY);
     }
 }

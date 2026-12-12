@@ -5,8 +5,8 @@ description: Writes complete in-game books for the Minecraft library Gottsch Boo
 
 # Instructions for an AI writing Gottsch Books books
 
-You are writing the files of an in-game book for **Gottsch Books**, a Minecraft library (NeoForge 1.21.1 and Forge
-1.20.1). It reads books written in a small, strict subset of Markdown. The person working with you will give you
+You are writing the files of an in-game book for **Gottsch Books**, a Minecraft library (NeoForge 26.1.2,
+NeoForge 1.21.1 and Forge 1.20.1). It reads books written in a small, strict subset of Markdown. The person working with you will give you
 these instructions and their own material: a mod's documentation, a wiki, a README, notes or a story outline. Your
 job is to turn that material into every file the book needs, ready to drop into their mod or pack.
 
@@ -24,9 +24,9 @@ what older versions lack.
 Ask for anything below that the person hasn't told you. Ask everything you need in one message, not one question at
 a time. Don't guess the first four.
 
-1. **Loader and version:** NeoForge 1.21.1 or Forge 1.20.1, and the Gottsch Books version. The two loaders write item
-   data differently (see [Items with data](#items-with-data)). If they need the book on both, write the shared files
-   once and give the item-data lines in both forms.
+1. **Loader and version:** NeoForge 26.1.2, NeoForge 1.21.1 or Forge 1.20.1, and the Gottsch Books version. Each writes
+   some item data differently (see [Items with data](#items-with-data)). If they need the book on more than one, write
+   the shared files once and give the item-data lines in each form.
 2. **Namespace:** their mod id (`mymod`), or for a modpack with no mod, a namespace they choose (`mypack`). Lowercase
    letters, digits and `_` only.
 3. **Kind of book:** a **manual** (a guide in categories and entries, opened at a contents page) or a **lore book**
@@ -56,7 +56,7 @@ and list every assumption in your [final report](#10-the-final-report).
 
    When you need an id you don't have, leave that block out, write the text without it, and put the gap in your
    report under **Needs ids**.
-2. **Recipe ids are not item ids.** A recipe id is the recipe file's name (`data/<ns>/recipe/<name>.json` on 1.21.1,
+2. **Recipe ids are not item ids.** A recipe id is the recipe file's name (`data/<ns>/recipe/<name>.json` on NeoForge,
    `recipes/` on 1.20.1). For vanilla crafting recipes it is usually the item's id (`minecraft:diamond_pickaxe`).
    Smelting and other recipes often differ (`minecraft:iron_ingot_from_smelting_raw_iron`). Use a recipe id only if
    the person gave it or you are certain of it, and list every recipe id you used in your report so they can check.
@@ -287,13 +287,13 @@ The heart of every machine. It does **everything**.
 ### Items with data
 
 Anywhere an item goes (`icon:`, illustrations, spotlights, table icons), the item may carry its `/give` data, for
-potions, enchanted books, dyed items, heads and a mod's item variants. The syntax depends on the loader:
+potions, enchanted books, dyed items, heads and a mod's item variants. The syntax depends on the version:
 
-| | NeoForge 1.21.1 (components) | Forge 1.20.1 (NBT) |
-|---|---|---|
-| potion | `minecraft:potion[potion_contents={potion:"minecraft:healing"}]` | `minecraft:potion{Potion:"minecraft:healing"}` |
-| enchanted book | `minecraft:enchanted_book[stored_enchantments={levels:{"minecraft:mending":1}}]` | `minecraft:enchanted_book{StoredEnchantments:[{id:"minecraft:mending",lvl:1s}]}` |
-| dyed leather | `minecraft:leather_chestplate[dyed_color={rgb:11546150}]` | `minecraft:leather_chestplate{display:{color:11546150}}` |
+| | NeoForge 26.1.2 (components) | NeoForge 1.21.1 (components) | Forge 1.20.1 (NBT) |
+|---|---|---|---|
+| potion | `minecraft:potion[potion_contents={potion:"minecraft:healing"}]` | `minecraft:potion[potion_contents={potion:"minecraft:healing"}]` | `minecraft:potion{Potion:"minecraft:healing"}` |
+| enchanted book | `minecraft:enchanted_book[stored_enchantments={"minecraft:mending":1}]` | `minecraft:enchanted_book[stored_enchantments={levels:{"minecraft:mending":1}}]` | `minecraft:enchanted_book{StoredEnchantments:[{id:"minecraft:mending",lvl:1s}]}` |
+| dyed leather | `minecraft:leather_chestplate[dyed_color=11546150]` | `minecraft:leather_chestplate[dyed_color={rgb:11546150}]` | `minecraft:leather_chestplate{display:{color:11546150}}` |
 
 In an illustration it is `![Healing](item:minecraft:potion[...])`. Use item data only when the item really differs
 by it. If you aren't sure of the exact data, leave it out and say so in your report.
@@ -350,7 +350,7 @@ A manual that isn't given or announced on first join needs no server entry.
 **Without code, by command:**
 
 ```
-/give @p gottschbooks:book[gottschbooks:book="mymod:guide"]       NeoForge 1.21.1
+/give @p gottschbooks:book[gottschbooks:book="mymod:guide"]       NeoForge
 /give @p gottschbooks:book{"gottschbooks:book":"mymod:guide"}     Forge 1.20.1
 /gottschbooks open @p mymod:guide                                  opens it on screen (operators)
 ```
@@ -360,8 +360,17 @@ A manual that isn't given or announced on first join needs no server entry.
 **A mod's own book item** (Java, if the person wants one):
 
 ```java
+// NeoForge 26.1.2
+ITEMS.registerItem("guide", properties -> new BookItem(properties, Identifier.fromNamespaceAndPath("mymod", "guide")));
 new BookItem(new Item.Properties(), ResourceLocation.fromNamespaceAndPath("mymod", "guide"))   // NeoForge 1.21.1
 new BookItem(new Item.Properties(), new ResourceLocation("mymod", "guide"))                     // Forge 1.20.1
+```
+
+On 26.1.2 the item also needs a definition, `assets/mymod/items/guide.json`, or it shows as a missing model, with
+nothing in the log:
+
+```json
+{"model": {"type": "minecraft:model", "model": "mymod:item/guide"}}
 ```
 
 ## 8. Writing a lore book

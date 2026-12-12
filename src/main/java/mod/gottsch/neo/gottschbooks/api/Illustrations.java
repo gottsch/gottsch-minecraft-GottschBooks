@@ -19,7 +19,7 @@ package mod.gottsch.neo.gottschbooks.api;
 
 import mod.gottsch.neo.gottschbooks.GottschBooks;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -67,7 +67,7 @@ public final class Illustrations {
     }
 
     /** the stack for {@code scheme:id}; empty when the scheme is unknown, or its provider has nothing or fails */
-    public static Optional<ItemStack> get(String scheme, ResourceLocation id) {
+    public static Optional<ItemStack> get(String scheme, Identifier id) {
         IllustrationProvider provider = PROVIDERS.get(scheme);
         if (provider == null) {
             return Optional.empty();

@@ -17,10 +17,10 @@
  */
 package mod.gottsch.neo.gottschbooks.core;
 
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import mod.gottsch.neo.gottschbooks.GottschBooks;
 import mod.gottsch.neo.gottschbooks.core.advancement.GottschBooksCriteria;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.IEventBus;
@@ -43,12 +43,12 @@ public final class BookReading {
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
             DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, GottschBooks.MOD_ID);
 
-    /** the ids of the books read; stored as a list, held as an unmodifiable set */
-    private static final Codec<Set<ResourceLocation>> CODEC =
-            ResourceLocation.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
+    /** the ids of the books read; stored as a list under {@code books}, held as an unmodifiable set */
+    private static final MapCodec<Set<Identifier>> CODEC =
+            Identifier.CODEC.listOf().<Set<Identifier>>xmap(Set::copyOf, List::copyOf).fieldOf("books");
 
-    public static final Supplier<AttachmentType<Set<ResourceLocation>>> READ_BOOKS = ATTACHMENT_TYPES.register(
-            "read_books", () -> AttachmentType.<Set<ResourceLocation>>builder(() -> Set.of())
+    public static final Supplier<AttachmentType<Set<Identifier>>> READ_BOOKS = ATTACHMENT_TYPES.register(
+            "read_books", () -> AttachmentType.<Set<Identifier>>builder(() -> Set.of())
                     .serialize(CODEC)
                     .copyOnDeath()
                     .build());
@@ -59,15 +59,15 @@ public final class BookReading {
         ATTACHMENT_TYPES.register(bus);
     }
 
-    public static Set<ResourceLocation> read(Player player) {
+    public static Set<Identifier> read(Player player) {
         return player.getData(READ_BOOKS);
     }
 
     /** Records that {@code player} read {@code book}, then lets the {@code book_read} advancements check. */
-    public static void markRead(ServerPlayer player, ResourceLocation book) {
-        Set<ResourceLocation> read = read(player);
+    public static void markRead(ServerPlayer player, Identifier book) {
+        Set<Identifier> read = read(player);
         if (!read.contains(book)) {
-            Set<ResourceLocation> updated = new HashSet<>(read);
+            Set<Identifier> updated = new HashSet<>(read);
             updated.add(book);
             read = Set.copyOf(updated);
             player.setData(READ_BOOKS, read);

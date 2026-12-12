@@ -15,13 +15,13 @@ Brewed from an awkward potion and a glistering melon slice. Hover over it to see
 
 ## Enchanted Books {#books}
 
-```spotlight minecraft:enchanted_book[stored_enchantments={levels:{"minecraft:mending":1}}]
+```spotlight minecraft:enchanted_book[stored_enchantments={"minecraft:mending":1}]
 Found in chests, fished up, or traded from a librarian. Combine it with a tool in an anvil.
 ```
 
 ## Dyed Leather {#leather}
 
-```spotlight minecraft:leather_chestplate[dyed_color={rgb:11546150}]
+```spotlight minecraft:leather_chestplate[dyed_color=11546150]
 Craft leather armour with any dye to colour it.
 ```
 

@@ -23,6 +23,7 @@ import mod.gottsch.neo.gottschbooks.GottschBooks;
 import mod.gottsch.neo.gottschbooks.api.Illustrations;
 import mod.gottsch.neo.gottschbooks.core.text.ItemReference;
 import net.minecraft.client.Minecraft;
+import net.minecraft.commands.arguments.item.ItemInput;
 import net.minecraft.commands.arguments.item.ItemParser;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -90,11 +91,11 @@ public final class Icons {
         }
         StringReader reader = new StringReader(ref.id() + ref.components());
         try {
-            ItemParser.ItemResult result = new ItemParser(level.registryAccess()).parse(reader);
+            ItemInput result = new ItemParser(level.registryAccess()).parse(reader);
             if (reader.canRead()) {
                 return new Resolved(Optional.empty(), "unexpected text after the components: '" + reader.getRemaining() + "'");
             }
-            return new Resolved(Optional.of(new ItemStack(result.item(), 1, result.components()))
+            return new Resolved(Optional.of(result.createItemStack(1))
                     .filter(stack -> !stack.isEmpty()), null);
         } catch (CommandSyntaxException e) {
             return new Resolved(Optional.empty(), e.getMessage());

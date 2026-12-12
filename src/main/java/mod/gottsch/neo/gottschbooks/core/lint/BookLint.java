@@ -23,10 +23,9 @@ import mod.gottsch.neo.gottschbooks.core.text.EntityArgument;
 import mod.gottsch.neo.gottschbooks.core.text.Inline;
 import mod.gottsch.neo.gottschbooks.core.text.ItemReference;
 import mod.gottsch.neo.gottschbooks.core.text.LoreText;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -127,7 +126,7 @@ public final class BookLint {
 
     private void run() {
         file = book.folder() + "/book.md";
-        book.meta().get("skin").filter(skin -> ResourceLocation.tryParse(skin) == null)
+        book.meta().get("skin").filter(skin -> Identifier.tryParse(skin) == null)
                 .ifPresent(skin -> problem("skin '" + skin + "' isn't a resource location"));
         pages(book.meta());
         book.meta().get(LOOKUP).map(String::strip)
@@ -214,7 +213,7 @@ public final class BookLint {
         if (book.isManual() && !entry.equals(INDEX) && !entry.startsWith(CATEGORIES)) {
             text.get("category").filter(category -> !categories.contains(category)).ifPresent(category ->
                     problem("category '" + category + "' has no categories/" + category + ".md, so the entry is listed after the categories"));
-            text.get("advancement").filter(id -> ResourceLocation.tryParse(id) == null).ifPresent(id ->
+            text.get("advancement").filter(id -> Identifier.tryParse(id) == null).ifPresent(id ->
                     problem("advancement '" + id + "' isn't a resource location, so the entry is never hidden"));
             text.get(ITEMS).ifPresent(this::items);
             lookupFrom(text);
@@ -237,7 +236,7 @@ public final class BookLint {
     private void items(String items) {
         for (String token : ItemReference.split(items)) {
             if (token.startsWith("#")) {
-                if (ResourceLocation.tryParse(token.substring(1)) == null) {
+                if (Identifier.tryParse(token.substring(1)) == null) {
                     problem("items: '" + token + "' isn't an item tag (#ns:path)");
                 }
             } else {
@@ -281,19 +280,19 @@ public final class BookLint {
         switch (fence.kind()) {
             case "spotlight" -> reference(argument).ifPresent(why -> problem("spotlight: " + why));
             case "recipe" -> {
-                if (ResourceLocation.tryParse(argument) == null || argument.isEmpty()) {
+                if (Identifier.tryParse(argument) == null || argument.isEmpty()) {
                     problem("recipe '" + argument + "' isn't a resource location");
                 }
             }
             case "image" -> {
                 String texture = argument.split("\\s+")[0];
-                if (ResourceLocation.tryParse(texture) == null || texture.isEmpty()) {
+                if (Identifier.tryParse(texture) == null || texture.isEmpty()) {
                     problem("image '" + texture + "' isn't a resource location (the full path, such as mymod:textures/gui/map.png)");
                 }
             }
             case "entity" -> {
                 EntityArgument entity = EntityArgument.parse(argument);
-                if (ResourceLocation.tryParse(entity.id()) == null || entity.id().isEmpty()) {
+                if (Identifier.tryParse(entity.id()) == null || entity.id().isEmpty()) {
                     problem("mob '" + entity.id() + "' isn't a resource location");
                 }
                 entity.problem().ifPresent(this::problem);
@@ -333,11 +332,11 @@ public final class BookLint {
     }
 
     private void link(Style style, String locale) {
-        ClickEvent click = style.getClickEvent();
-        if (click == null || click.getAction() != ClickEvent.Action.CHANGE_PAGE || !click.getValue().startsWith(Inline.ENTRY_LINK)) {
+        Optional<String> link = Inline.entryTarget(style.getClickEvent());
+        if (link.isEmpty()) {
             return;
         }
-        String target = click.getValue().substring(Inline.ENTRY_LINK.length());
+        String target = link.get();
         String[] parts = target.split("#", 2);
         String entry = parts[0];
         if (!book.isManual()) {

@@ -20,7 +20,7 @@ package mod.gottsch.neo.gottschbooks.api;
 import mod.gottsch.neo.gottschbooks.GottschBooks;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 
 /**
@@ -31,12 +31,12 @@ import net.minecraft.tags.TagKey;
 public final class GottschBooksRegistries {
     /** the books (see {@link BookDef}); a datapack registry, synced to clients */
     public static final ResourceKey<Registry<BookDef>> BOOK =
-            ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(GottschBooks.MOD_ID, "book"));
+            ResourceKey.createRegistryKey(Identifier.fromNamespaceAndPath(GottschBooks.MOD_ID, "book"));
 
     private GottschBooksRegistries() {}
 
     /** a book tag, e.g. {@code magictreasures:books/selene} */
-    public static TagKey<BookDef> bookTag(ResourceLocation id) {
+    public static TagKey<BookDef> bookTag(Identifier id) {
         return TagKey.create(BOOK, id);
     }
 }

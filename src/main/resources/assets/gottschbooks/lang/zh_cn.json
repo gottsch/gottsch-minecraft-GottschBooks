@@ -37,6 +37,6 @@
   "gottschbooks.unlock.toast.entries": "%s个新条目",
   "gottschbooks.unlock.toast.open": "按%s阅读",
   "key.gottschbooks.lookup": "在手册中查找物品",
-  "key.categories.gottschbooks": "Gottsch Books",
+  "key.category.gottschbooks.main": "Gottsch Books",
   "item.gottschbooks.book": "书"
 }

@@ -23,7 +23,7 @@ import mod.gottsch.neo.gottschbooks.api.BookItem;
 import mod.gottsch.neo.gottschbooks.api.Books;
 import mod.gottsch.neo.gottschbooks.core.network.OpenBookPayload;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
@@ -76,7 +76,7 @@ public final class LecternBooks {
         if (lectern == null || (hasBook && level.isClientSide())) {
             return;
         }
-        Optional<ResourceLocation> onLectern = hasBook ? bookId(lectern.getBook()) : Optional.empty();
+        Optional<Identifier> onLectern = hasBook ? bookId(lectern.getBook()) : Optional.empty();
         ItemStack held = event.getItemStack();
         LecternUse use = LecternUse.of(hasBook, onLectern.isPresent(), bookId(held).isPresent(),
                 event.getHand() == InteractionHand.MAIN_HAND, player.isSecondaryUseActive(),
@@ -87,7 +87,7 @@ public final class LecternBooks {
                 if (!LecternBlock.tryPlaceBook(player, level, pos, state, held)) {
                     return;
                 }
-                event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide()));
+                event.setCancellationResult(InteractionResult.SUCCESS);
             }
             case READ -> {
                 if (player instanceof ServerPlayer serverPlayer) {
@@ -107,11 +107,11 @@ public final class LecternBooks {
     }
 
     /** which book {@code stack} is, when it is a Gottsch Books book */
-    private static Optional<ResourceLocation> bookId(ItemStack stack) {
+    private static Optional<Identifier> bookId(ItemStack stack) {
         return stack.getItem() instanceof BookItem item ? item.bookId(stack) : Optional.empty();
     }
 
-    private static void read(ServerPlayer player, ResourceLocation id) {
+    private static void read(ServerPlayer player, Identifier id) {
         PacketDistributor.sendToPlayer(player, new OpenBookPayload(id, ""));
         player.awardStat(Stats.INTERACT_WITH_LECTERN);
         if (Books.getDef(id, player.registryAccess()).filter(BookDef::tracked).isPresent()) {

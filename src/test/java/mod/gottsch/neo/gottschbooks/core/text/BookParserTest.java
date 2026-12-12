@@ -19,11 +19,13 @@ package mod.gottsch.neo.gottschbooks.core.text;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import org.junit.jupiter.api.Test;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -221,8 +223,8 @@ class BookParserTest {
             }
             return Optional.empty();
         }, Style.EMPTY);
-        assertEquals(new ClickEvent(ClickEvent.Action.CHANGE_PAGE, "entry:gems#ruby"), clicks.get(0));
-        assertEquals(new ClickEvent(ClickEvent.Action.OPEN_URL, "https://example.com/a"), clicks.get(clicks.size() - 1));
+        assertEquals(Inline.entryLink("gems#ruby"), clicks.get(0));
+        assertEquals(new ClickEvent.OpenUrl(URI.create("https://example.com/a")), clicks.get(clicks.size() - 1));
         assertEquals(List.of("gems"), bolds);
     }
 
@@ -271,7 +273,7 @@ class BookParserTest {
     private static List<String> fonts(Component c) {
         List<String> out = new ArrayList<>();
         c.visit((style, text) -> {
-            out.add(text + "|" + style.getFont() + "|" + (style.getColor() == null ? "" : style.getColor().serialize()));
+            out.add(text + "|" + ((FontDescription.Resource) style.getFont()).id() + "|" + (style.getColor() == null ? "" : style.getColor().serialize()));
             return Optional.empty();
         }, Style.EMPTY);
         return out;
@@ -424,6 +426,6 @@ class BookParserTest {
     }
 
     private static ItemReference item(String scheme, String id, String components) {
-        return new ItemReference(scheme, net.minecraft.resources.ResourceLocation.parse(id), components);
+        return new ItemReference(scheme, net.minecraft.resources.Identifier.parse(id), components);
     }
 }

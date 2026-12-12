@@ -36,8 +36,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class GottschBooksItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(GottschBooks.MOD_ID);
 
-    public static final DeferredItem<Item> BOOK = ITEMS.register("book",
-            () -> new BookItem(new Item.Properties().rarity(Rarity.COMMON)));
+    public static final DeferredItem<Item> BOOK = ITEMS.registerItem("book",
+            BookItem::new, properties -> properties.rarity(Rarity.COMMON));
 
     private GottschBooksItems() {}
 

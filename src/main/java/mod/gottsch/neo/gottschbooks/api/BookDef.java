@@ -19,7 +19,7 @@ package mod.gottsch.neo.gottschbooks.api;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.Optional;
 
@@ -40,19 +40,19 @@ import java.util.Optional;
  *
  * @author Mark Gottschling on 10/17/2026
  */
-public record BookDef(boolean disabled, boolean trackReading, boolean giveOnFirstJoin, Optional<ResourceLocation> item,
+public record BookDef(boolean disabled, boolean trackReading, boolean giveOnFirstJoin, Optional<Identifier> item,
                       boolean announceOnFirstJoin) {
 
     public static final Codec<BookDef> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.BOOL.optionalFieldOf("disabled", false).forGetter(BookDef::disabled),
             Codec.BOOL.optionalFieldOf("track_reading", true).forGetter(BookDef::trackReading),
             Codec.BOOL.optionalFieldOf("give_on_first_join", false).forGetter(BookDef::giveOnFirstJoin),
-            ResourceLocation.CODEC.optionalFieldOf("item").forGetter(BookDef::item),
+            Identifier.CODEC.optionalFieldOf("item").forGetter(BookDef::item),
             Codec.BOOL.optionalFieldOf("announce_on_first_join", false).forGetter(BookDef::announceOnFirstJoin)
     ).apply(instance, BookDef::new));
 
     /** the 1.0 entry, not announced */
-    public BookDef(boolean disabled, boolean trackReading, boolean giveOnFirstJoin, Optional<ResourceLocation> item) {
+    public BookDef(boolean disabled, boolean trackReading, boolean giveOnFirstJoin, Optional<Identifier> item) {
         this(disabled, trackReading, giveOnFirstJoin, item, false);
     }
 

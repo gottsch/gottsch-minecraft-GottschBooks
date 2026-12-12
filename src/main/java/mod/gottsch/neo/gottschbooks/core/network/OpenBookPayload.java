@@ -22,7 +22,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Server to client: open {@code book}, at {@code entry} when it isn't empty (a manual's entry, {@code "gems#ruby"}).
@@ -30,12 +30,12 @@ import net.minecraft.resources.ResourceLocation;
  *
  * @author Mark Gottschling on 10/17/2026
  */
-public record OpenBookPayload(ResourceLocation book, String entry) implements CustomPacketPayload {
+public record OpenBookPayload(Identifier book, String entry) implements CustomPacketPayload {
     public static final Type<OpenBookPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(GottschBooks.MOD_ID, "open_book"));
+            new Type<>(Identifier.fromNamespaceAndPath(GottschBooks.MOD_ID, "open_book"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, OpenBookPayload> STREAM_CODEC = StreamCodec.composite(
-            ResourceLocation.STREAM_CODEC, OpenBookPayload::book,
+            Identifier.STREAM_CODEC, OpenBookPayload::book,
             ByteBufCodecs.STRING_UTF8, OpenBookPayload::entry,
             OpenBookPayload::new);
 

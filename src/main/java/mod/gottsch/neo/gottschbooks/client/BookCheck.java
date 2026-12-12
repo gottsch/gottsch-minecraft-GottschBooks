@@ -27,8 +27,10 @@ import mod.gottsch.neo.gottschbooks.core.text.ItemReference;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
@@ -70,7 +72,7 @@ public final class BookCheck {
     /** whether the book shows items that aren't vanilla's (a mod's manual), worked out on first need */
     @Nullable
     private Boolean modded;
-    private final Map<ResourceLocation, Boolean> resources = new HashMap<>();
+    private final Map<Identifier, Boolean> resources = new HashMap<>();
     private String file;
 
     private BookCheck(LoadedBook book, Level level) {
@@ -89,13 +91,13 @@ public final class BookCheck {
     private void run() {
         file = "assets/" + book.id().getNamespace() + "/books/" + book.id().getPath() + "/book.md";
         book.meta().get("skin").ifPresent(skin -> {
-            ResourceLocation folder = ResourceLocation.tryParse(skin);
+            Identifier folder = Identifier.tryParse(skin);
             if (folder == null) {
                 // BookLint's
                 return;
             }
             for (String art : List.of("cover", "page", "ornament")) {
-                ResourceLocation texture = folder.withSuffix("/" + art + ".png");
+                Identifier texture = folder.withSuffix("/" + art + ".png");
                 if (!exists(texture)) {
                     problem("skin '" + skin + "' has no " + art + ".png (assets/" + texture.getNamespace() + "/"
                             + texture.getPath() + ")");
@@ -129,20 +131,20 @@ public final class BookCheck {
     private void vanillaIcon(String entry, BookText text) {
         Optional<ItemReference> icon = text.get("icon").flatMap(ItemReference::parse)
                 .filter(ref -> ref.scheme().equals(ItemReference.ITEM) && ref.components().isEmpty()
-                        && ref.id().getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE));
+                        && ref.id().getNamespace().equals(Identifier.DEFAULT_NAMESPACE));
         String from = ItemMatch.lookupFrom(text.get(ItemLookup.LOOKUP_FROM), book.meta().get(ItemLookup.LOOKUP_FROM));
         boolean answers = book.meta().get(ItemLookup.LOOKUP).map(value -> !value.strip().equalsIgnoreCase(ItemLookup.NEVER)).orElse(true)
                 && !from.equals(ItemLookup.FROM_ITEMS) && !from.equals(ItemLookup.FROM_NONE);
         if (icon.isEmpty() || !answers || !modded() || shows(text, icon.get().id()) || !iconsTold.add(entry)) {
             return;
         }
-        ResourceLocation id = icon.get().id();
+        Identifier id = icon.get().id();
         problem("icon " + id + " answers item lookups, so every " + id.getPath() + " in the game names this manual;"
                 + " if the icon is only for show, add lookup_from: items (the entry then answers only for its items:)");
     }
 
     /** whether the entry shows {@code item} besides as its icon: a spotlight, a recipe's result, or in {@code items:} */
-    private boolean shows(BookText text, ResourceLocation item) {
+    private boolean shows(BookText text, Identifier item) {
         if (shows(text.blocks(), item)) {
             return true;
         }
@@ -157,7 +159,7 @@ public final class BookCheck {
         return false;
     }
 
-    private boolean shows(List<Block> blocks, ResourceLocation item) {
+    private boolean shows(List<Block> blocks, Identifier item) {
         for (Block block : blocks) {
             if (block instanceof Block.Fence fence) {
                 boolean shown = switch (fence.kind()) {
@@ -184,7 +186,7 @@ public final class BookCheck {
                         .filter(token -> !token.startsWith("#")).forEach(refs::add));
                 spotlights(text.blocks(), refs);
                 return refs.stream().flatMap(ref -> ItemReference.parse(ref).stream())
-                        .anyMatch(ref -> !ref.id().getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE));
+                        .anyMatch(ref -> !ref.id().getNamespace().equals(Identifier.DEFAULT_NAMESPACE));
             });
         }
         return modded;
@@ -205,7 +207,7 @@ public final class BookCheck {
     private void items(String items) {
         for (String token : ItemLookup.tokens(items)) {
             if (token.startsWith("#")) {
-                if (ResourceLocation.tryParse(token.substring(1)) != null && ItemLookup.tag(token).isEmpty()) {
+                if (Identifier.tryParse(token.substring(1)) != null && ItemLookup.tag(token).isEmpty()) {
                     problem("items: no item tag '" + token + "'");
                 }
             } else {
@@ -236,32 +238,32 @@ public final class BookCheck {
     /** whether what a fence names exists; an argument that doesn't parse, and an unknown kind, are BookLint's */
     private void fence(Block.Fence fence) {
         String argument = fence.argument().strip();
-        ResourceLocation id = argument.isEmpty() ? null : ResourceLocation.tryParse(argument);
+        Identifier id = argument.isEmpty() ? null : Identifier.tryParse(argument);
         switch (fence.kind()) {
             case "spotlight" -> missing(argument).ifPresent(why -> problem("spotlight: " + why));
             case "recipe" -> {
                 if (id != null) {
-                    level.getRecipeManager().byKey(id).ifPresentOrElse(holder -> {
-                        if (RecipeView.of(holder.value(), level.registryAccess()).isEmpty()) {
-                            problem("recipe '" + id + "' has no ingredients to show (its ingredients are worked out in code)");
+                    Recipes.get(id).ifPresentOrElse(recipe -> {
+                        if (RecipeView.of(recipe, level).isEmpty()) {
+                            problem("recipe '" + id + "' has nothing to show (it is worked out in code, or its mod gives it no recipe display)");
                         }
                     }, () -> problem("no recipe '" + id + "'"));
                 }
             }
             case "image" -> {
                 String texture = argument.split("\\s+")[0];
-                ResourceLocation image = texture.isEmpty() ? null : ResourceLocation.tryParse(texture);
+                Identifier image = texture.isEmpty() ? null : Identifier.tryParse(texture);
                 if (image != null && !exists(image)) {
                     problem("no image '" + texture + "' (the full path, such as mymod:textures/gui/map.png)");
                 }
             }
             case "entity" -> {
                 String mob = EntityArgument.parse(argument).id();
-                if (ResourceLocation.tryParse(mob) != null) {
+                if (Identifier.tryParse(mob) != null) {
                     Optional<EntityType<?>> type = EntityType.byString(mob);
                     if (type.isEmpty()) {
                         problem("no mob '" + mob + "'");
-                    } else if (!(type.get().create(level) instanceof LivingEntity)) {
+                    } else if (!(type.get().create(level, EntitySpawnReason.LOAD) instanceof LivingEntity)) {
                         problem("'" + mob + "' isn't a mob; entity blocks draw living entities only");
                     }
                 }
@@ -285,8 +287,7 @@ public final class BookCheck {
     /** a run of text's fonts; its links are BookLint's */
     private void text(Component text) {
         text.visit((style, run) -> {
-            if (!style.getFont().equals(Style.DEFAULT_FONT)) {
-                ResourceLocation font = style.getFont();
+            if (!style.getFont().equals(FontDescription.DEFAULT) && style.getFont() instanceof FontDescription.Resource(Identifier font)) {
                 if (!exists(font.withPath(path -> "font/" + path + ".json"))) {
                     problem("no font '" + font + "' (assets/" + font.getNamespace() + "/font/" + font.getPath()
                             + ".json); its text draws as boxes");
@@ -296,7 +297,7 @@ public final class BookCheck {
         }, Style.EMPTY);
     }
 
-    private boolean exists(ResourceLocation resource) {
+    private boolean exists(Identifier resource) {
         return resources.computeIfAbsent(resource,
                 id -> Minecraft.getInstance().getResourceManager().getResource(id).isPresent());
     }

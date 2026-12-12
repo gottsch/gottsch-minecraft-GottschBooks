@@ -27,7 +27,7 @@ import mod.gottsch.neo.gottschbooks.core.ItemMatch;
 import mod.gottsch.neo.gottschbooks.core.text.Block;
 import mod.gottsch.neo.gottschbooks.core.text.ItemReference;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -40,13 +40,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeMap;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -98,14 +99,17 @@ public final class ItemLookup {
     static final String LOOKUP_FROM = ItemMatch.LOOKUP_FROM, FROM_ALL = ItemMatch.FROM_ALL, FROM_ITEMS = ItemMatch.FROM_ITEMS,
             FROM_NONE = ItemMatch.FROM_NONE;
 
+    /** the lookup key's heading in the controls, {@code key.category.gottschbooks.main} */
+    public static final KeyMapping.Category KEYS = new KeyMapping.Category(Identifier.fromNamespaceAndPath(GottschBooks.MOD_ID, "main"));
+
     public static final KeyMapping KEY = new KeyMapping("key.gottschbooks.lookup", KeyConflictContext.GUI,
-            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, "key.categories.gottschbooks");
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, KEYS);
 
     /** how an entry shows an item, best first */
     private enum Rank { SPOTLIGHT, RECIPE, ICON, LISTED }
 
     /** an entry that explains an item: any stack of it, or only stacks with {@code components} */
-    record Hit(ResourceLocation book, Manual manual, Manual.Entry entry, Rank rank, DataComponentPatch components) {
+    record Hit(Identifier book, Manual manual, Manual.Entry entry, Rank rank, DataComponentPatch components) {
         boolean specific() {
             return !components.isEmpty();
         }
@@ -122,11 +126,13 @@ public final class ItemLookup {
     // the index, and what it was built from; it is rebuilt when any of them changes
     private static Map<Item, List<Hit>> index = Map.of();
     @Nullable
-    private static Map<ResourceLocation, LoadedBook> indexedBooks;
+    private static Map<Identifier, LoadedBook> indexedBooks;
     @Nullable
     private static String indexedLocale;
     @Nullable
     private static Level indexedLevel;
+    @Nullable
+    private static RecipeMap indexedRecipes;
 
     /** the item whose tooltip was drawn last, and when */
     private static ItemStack tooltipStack = ItemStack.EMPTY;
@@ -143,7 +149,7 @@ public final class ItemLookup {
         if (hits.isEmpty()) {
             return Optional.empty();
         }
-        Set<ResourceLocation> carried = carried(player.getInventory());
+        Set<Identifier> carried = carried(player.getInventory());
         return hits.stream()
                 .filter(hit -> ItemMatch.matches(hit.components(), stack))
                 .filter(hit -> hit.entry().unlocked())
@@ -152,17 +158,17 @@ public final class ItemLookup {
     }
 
     /** book.md's {@code lookup:} value, {@code carried} when it has none */
-    static String lookup(ResourceLocation book) {
+    static String lookup(Identifier book) {
         return BookLoader.get(book).flatMap(b -> b.meta().get(LOOKUP))
                 .map(value -> value.strip().toLowerCase(Locale.ROOT)).orElse(CARRIED);
     }
 
     /** the books in {@code inventory}: stacks with a book component, and book items that are always one book */
-    private static Set<ResourceLocation> carried(Inventory inventory) {
-        Set<ResourceLocation> books = new HashSet<>();
+    private static Set<Identifier> carried(Inventory inventory) {
+        Set<Identifier> books = new HashSet<>();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);
-            Optional<ResourceLocation> id = stack.getItem() instanceof BookItem item ? item.bookId(stack) : Books.getId(stack);
+            Optional<Identifier> id = stack.getItem() instanceof BookItem item ? item.bookId(stack) : Books.getId(stack);
             id.ifPresent(books::add);
         }
         return books;
@@ -172,12 +178,14 @@ public final class ItemLookup {
 
     private static Map<Item, List<Hit>> index() {
         Minecraft minecraft = Minecraft.getInstance();
-        Map<ResourceLocation, LoadedBook> books = BookLoader.all();
+        Map<Identifier, LoadedBook> books = BookLoader.all();
         String locale = minecraft.getLanguageManager().getSelected();
-        if (books != indexedBooks || !locale.equals(indexedLocale) || minecraft.level != indexedLevel) {
+        if (books != indexedBooks || !locale.equals(indexedLocale) || minecraft.level != indexedLevel
+                || Recipes.all() != indexedRecipes) {
             indexedBooks = books;
             indexedLocale = locale;
             indexedLevel = minecraft.level;
+            indexedRecipes = Recipes.all();
             index = build(books.values(), locale, minecraft.level);
         }
         return index;
@@ -248,11 +256,11 @@ public final class ItemLookup {
     }
 
     static Optional<ItemStack> recipeResult(String argument, Level level) {
-        ResourceLocation id = ResourceLocation.tryParse(argument.strip());
+        Identifier id = Identifier.tryParse(argument.strip());
         if (id == null) {
             return Optional.empty();
         }
-        return level.getRecipeManager().byKey(id).map(holder -> holder.value().getResultItem(level.registryAccess()))
+        return Recipes.get(id).map(recipe -> RecipeView.result(recipe, level))
                 .filter(stack -> !stack.isEmpty());
     }
 
@@ -263,8 +271,8 @@ public final class ItemLookup {
 
     /** the items {@code #ns:tag} holds; empty when it isn't a tag the game has */
     static Optional<List<Item>> tag(String token) {
-        ResourceLocation tag = ResourceLocation.tryParse(token.substring(1));
-        return tag == null ? Optional.empty() : BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, tag))
+        Identifier tag = Identifier.tryParse(token.substring(1));
+        return tag == null ? Optional.empty() : BuiltInRegistries.ITEM.get(TagKey.create(Registries.ITEM, tag))
                 .map(set -> set.stream().map(holder -> holder.value()).toList());
     }
 
@@ -296,7 +304,7 @@ public final class ItemLookup {
         ItemStack stack = event.getItemStack();
         tooltipStack = stack;
         tooltipAt = Util.getMillis();
-        if (Screen.hasShiftDown() || !ClientConfig.LOOKUP_HINT.get()) {
+        if (minecraft.hasShiftDown() || !ClientConfig.LOOKUP_HINT.get()) {
             return;
         }
         // once its entry has been read, the item needs no reminder (the key still works)
@@ -331,7 +339,7 @@ public final class ItemLookup {
     public static void onKeyPressed(ScreenEvent.KeyPressed.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         Screen screen = event.getScreen();
-        if (minecraft.player == null || !offersLookup(screen) || !KEY.isActiveAndMatches(InputConstants.getKey(event.getKeyCode(), event.getScanCode()))
+        if (minecraft.player == null || !offersLookup(screen) || !KEY.isActiveAndMatches(InputConstants.getKey(event.getKeyEvent()))
                 || Util.getMillis() - tooltipAt > TOOLTIP_MILLIS || typing(screen)) {
             return;
         }

@@ -17,7 +17,7 @@
  */
 package mod.gottsch.neo.gottschbooks.core;
 
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import mod.gottsch.neo.gottschbooks.GottschBooks;
 import mod.gottsch.neo.gottschbooks.api.BookDef;
 import mod.gottsch.neo.gottschbooks.api.BookItem;
@@ -30,11 +30,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -61,17 +62,17 @@ import java.util.function.Supplier;
  */
 @EventBusSubscriber(modid = GottschBooks.MOD_ID)
 public final class BookGiving {
-    private static final Codec<Set<ResourceLocation>> CODEC =
-            ResourceLocation.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
+    private static final MapCodec<Set<Identifier>> CODEC =
+            Identifier.CODEC.listOf().<Set<Identifier>>xmap(Set::copyOf, List::copyOf).fieldOf("books");
 
-    public static final Supplier<AttachmentType<Set<ResourceLocation>>> GIVEN_BOOKS = BookReading.ATTACHMENT_TYPES.register(
-            "given_books", () -> AttachmentType.<Set<ResourceLocation>>builder(() -> Set.of())
+    public static final Supplier<AttachmentType<Set<Identifier>>> GIVEN_BOOKS = BookReading.ATTACHMENT_TYPES.register(
+            "given_books", () -> AttachmentType.<Set<Identifier>>builder(() -> Set.of())
                     .serialize(CODEC)
                     .copyOnDeath()
                     .build());
 
-    public static final Supplier<AttachmentType<Set<ResourceLocation>>> ANNOUNCED_BOOKS = BookReading.ATTACHMENT_TYPES.register(
-            "announced_books", () -> AttachmentType.<Set<ResourceLocation>>builder(() -> Set.of())
+    public static final Supplier<AttachmentType<Set<Identifier>>> ANNOUNCED_BOOKS = BookReading.ATTACHMENT_TYPES.register(
+            "announced_books", () -> AttachmentType.<Set<Identifier>>builder(() -> Set.of())
                     .serialize(CODEC)
                     .copyOnDeath()
                     .build());
@@ -87,7 +88,7 @@ public final class BookGiving {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        Registry<BookDef> books = player.registryAccess().registry(GottschBooksRegistries.BOOK).orElse(null);
+        Registry<BookDef> books = player.registryAccess().lookup(GottschBooksRegistries.BOOK).orElse(null);
         if (books == null) {
             return;
         }
@@ -98,11 +99,11 @@ public final class BookGiving {
     }
 
     private static void giveNew(ServerPlayer player, Registry<BookDef> books) {
-        Set<ResourceLocation> given = new HashSet<>(player.getData(GIVEN_BOOKS));
+        Set<Identifier> given = new HashSet<>(player.getData(GIVEN_BOOKS));
         boolean changed = false;
-        for (Holder.Reference<BookDef> book : books.holders().toList()) {
+        for (Holder.Reference<BookDef> book : books.listElements().toList()) {
             BookDef def = book.value();
-            ResourceLocation id = book.key().location();
+            Identifier id = book.key().identifier();
             if (!def.giveOnFirstJoin() || def.disabled() || given.contains(id)) {
                 continue;
             }
@@ -116,11 +117,11 @@ public final class BookGiving {
     }
 
     private static void announceNew(ServerPlayer player, Registry<BookDef> books) {
-        Set<ResourceLocation> announced = new HashSet<>(player.getData(ANNOUNCED_BOOKS));
+        Set<Identifier> announced = new HashSet<>(player.getData(ANNOUNCED_BOOKS));
         boolean changed = false;
-        for (Holder.Reference<BookDef> book : books.holders().toList()) {
+        for (Holder.Reference<BookDef> book : books.listElements().toList()) {
             BookDef def = book.value();
-            ResourceLocation id = book.key().location();
+            Identifier id = book.key().identifier();
             if (!def.announceOnFirstJoin() || def.giveOnFirstJoin() || def.disabled() || announced.contains(id)) {
                 continue;
             }
@@ -137,15 +138,15 @@ public final class BookGiving {
     }
 
     /** "<book> is available." (or the book's own {@code .announce} line), then the [Get it] link */
-    private static Component announcement(ItemStack stack, ResourceLocation id) {
+    private static Component announcement(ItemStack stack, Identifier id) {
         Component name = name(stack, id).copy().withStyle(ChatFormatting.YELLOW);
         // the client shows the book's own line when its lang has one, else the default (%2$s); both have the name as %s
         Component line = Component.translatableWithFallback(BookItem.nameKey(id) + ".announce", "%2$s",
                 name, Component.translatable("gottschbooks.announce", name));
         Component link = Component.translatable("gottschbooks.announce.get").withStyle(style -> style
                 .withColor(ChatFormatting.GREEN)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + GottschBooks.MOD_ID + " get " + id))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("gottschbooks.announce.get.hover"))));
+                .withClickEvent(new ClickEvent.RunCommand("/" + GottschBooks.MOD_ID + " get " + id))
+                .withHoverEvent(new HoverEvent.ShowText(Component.translatable("gottschbooks.announce.get.hover"))));
         return Component.empty().append(line).append(" ").append(link);
     }
 
@@ -153,16 +154,16 @@ public final class BookGiving {
      * The book's name, translated on the player's client: its {@code book.<namespace>.<path>} lang line, else the
      * item's name (the server's language has neither). Hovering shows the item.
      */
-    public static Component name(ItemStack stack, ResourceLocation id) {
-        return Component.translatableWithFallback(BookItem.nameKey(id), "%s", stack.getItem().getDescription())
-                .withStyle(style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_ITEM, new HoverEvent.ItemStackInfo(stack))));
+    public static Component name(ItemStack stack, Identifier id) {
+        return Component.translatableWithFallback(BookItem.nameKey(id), "%s", Component.translatable(stack.getItem().getDescriptionId()))
+                .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowItem(ItemStackTemplate.fromNonEmptyStack(stack))));
     }
 
     /** whether the inventory holds book {@code id} */
-    public static boolean carries(Inventory inventory, ResourceLocation id) {
+    public static boolean carries(Inventory inventory, Identifier id) {
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);
-            Optional<ResourceLocation> book = stack.getItem() instanceof BookItem item ? item.bookId(stack) : Books.getId(stack);
+            Optional<Identifier> book = stack.getItem() instanceof BookItem item ? item.bookId(stack) : Books.getId(stack);
             if (book.filter(id::equals).isPresent()) {
                 return true;
             }
@@ -171,7 +172,7 @@ public final class BookGiving {
     }
 
     /** puts the book in the player's inventory, or drops it at their feet when it's full; a copy of the stack given */
-    public static ItemStack give(ServerPlayer player, BookDef def, ResourceLocation id) {
+    public static ItemStack give(ServerPlayer player, BookDef def, Identifier id) {
         ItemStack stack = stack(def, id);
         ItemStack given = stack.copy();
         if (!player.getInventory().add(stack)) {
@@ -181,7 +182,7 @@ public final class BookGiving {
     }
 
     /** the book as a stack of its {@code item} (a {@link BookItem}; default {@code gottschbooks:book}) */
-    public static ItemStack stack(BookDef def, ResourceLocation id) {
+    public static ItemStack stack(BookDef def, Identifier id) {
         Item item = def.item().flatMap(BuiltInRegistries.ITEM::getOptional).orElse(GottschBooksItems.BOOK.get());
         if (!(item instanceof BookItem)) {
             GottschBooks.LOGGER.warn("book {}: item {} is not a book item; giving gottschbooks:book instead",
