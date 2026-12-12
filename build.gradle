@@ -148,7 +148,7 @@ publishing {
     repositories {
         maven {
             name = "localMaven"
-            url = "file:///${project.projectDir}/../maven"
+            url = uri("${projectDir}/../maven")
         }
     }
 }
