@@ -17,7 +17,6 @@
  */
 package mod.gottsch.neo.gottschbooks.core;
 
-import com.mojang.serialization.MapCodec;
 import mod.gottsch.neo.gottschbooks.GottschBooks;
 import mod.gottsch.neo.gottschbooks.core.advancement.GottschBooksCriteria;
 import net.minecraft.resources.Identifier;
@@ -29,7 +28,6 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -43,13 +41,9 @@ public final class BookReading {
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
             DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, GottschBooks.MOD_ID);
 
-    /** the ids of the books read; stored as a list under {@code books}, held as an unmodifiable set */
-    private static final MapCodec<Set<Identifier>> CODEC =
-            Identifier.CODEC.listOf().<Set<Identifier>>xmap(Set::copyOf, List::copyOf).fieldOf("books");
-
     public static final Supplier<AttachmentType<Set<Identifier>>> READ_BOOKS = ATTACHMENT_TYPES.register(
             "read_books", () -> AttachmentType.<Set<Identifier>>builder(() -> Set.of())
-                    .serialize(CODEC)
+                    .serialize(LegacyBookData.SERIALIZER)
                     .copyOnDeath()
                     .build());
 

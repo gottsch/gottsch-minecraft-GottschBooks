@@ -20,10 +20,11 @@ Port of 1.3.0 from NeoForge 1.21.1 to NeoForge 26.1.2 (Java 25). Books, their fi
   and `dyed_color=11546150` (no `rgb`). `/gottschbooks check` lists any that no longer parse.
 - A mod's own book item needs an item definition, `assets/<ns>/items/<item>.json`.
 
-### Known issues
-- A world last played on 1.21.1 forgets which books each player was given, was told about and has read: books given on
-  first join are given once more, and each such record logs one error. Books already in the world, bookmarks and "new"
-  marks are kept.
+### Fixed
+- A world last played on 1.21.1 keeps which books each player was given, was told about and has read. 1.21.1 saved
+  these records as a bare list, which 26.1 could not read: books given on first join were given once more, read books
+  showed as new, and each record logged an error. They are now read from the old form when the player joins, and
+  saved in the new form from then on.
 
 ## [1.3.0] (Minecraft 1.21.1) - 2026-10-30
 

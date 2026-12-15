@@ -17,7 +17,6 @@
  */
 package mod.gottsch.neo.gottschbooks.core;
 
-import com.mojang.serialization.MapCodec;
 import mod.gottsch.neo.gottschbooks.GottschBooks;
 import mod.gottsch.neo.gottschbooks.api.BookDef;
 import mod.gottsch.neo.gottschbooks.api.BookItem;
@@ -42,7 +41,6 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -62,18 +60,15 @@ import java.util.function.Supplier;
  */
 @EventBusSubscriber(modid = GottschBooks.MOD_ID)
 public final class BookGiving {
-    private static final MapCodec<Set<Identifier>> CODEC =
-            Identifier.CODEC.listOf().<Set<Identifier>>xmap(Set::copyOf, List::copyOf).fieldOf("books");
-
     public static final Supplier<AttachmentType<Set<Identifier>>> GIVEN_BOOKS = BookReading.ATTACHMENT_TYPES.register(
             "given_books", () -> AttachmentType.<Set<Identifier>>builder(() -> Set.of())
-                    .serialize(CODEC)
+                    .serialize(LegacyBookData.SERIALIZER)
                     .copyOnDeath()
                     .build());
 
     public static final Supplier<AttachmentType<Set<Identifier>>> ANNOUNCED_BOOKS = BookReading.ATTACHMENT_TYPES.register(
             "announced_books", () -> AttachmentType.<Set<Identifier>>builder(() -> Set.of())
-                    .serialize(CODEC)
+                    .serialize(LegacyBookData.SERIALIZER)
                     .copyOnDeath()
                     .build());
 
